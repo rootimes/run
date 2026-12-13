@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>二號｜進擊葉雨彤 · 龍崗國中</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body data-mode="menu">
+    <img id="rush" src="rush.png" hidden alt="" />
+    <img id="slide" src="slide.png" hidden alt="" />
+    <img id="runner" src="runner.png" hidden alt="" />
+    <img id="art" hidden alt="" />
+    <script src="art.js"></script>
+    <main class="machine">
+      <div class="cover">
+        <span class="candidate" role="img" aria-label="二號">2</span>
+        <img src="cover.png" alt="龍崗國中 115 學年度 · 進擊葉雨彤" draggable="false" />
+        <svg class="school-ribbon" viewBox="0 0 540 720" aria-hidden="true">
+          <path
+            fill="#ffdb34"
+            stroke="#fff08a"
+            stroke-width="2"
+            d="M76 24 Q186 -10 306 17 L296 47 Q190 25 86 54Z"
+          />
+          <path id="ribbon-curve" fill="none" d="M84 45 Q190 16 299 38" />
+          <text font-size="20" font-weight="900" fill="#261b10" stroke="#261b10" stroke-width=".5">
+            <textPath href="#ribbon-curve" startOffset="50%" text-anchor="middle">
+              龍崗國中 115 學年度
+            </textPath>
+          </text>
+        </svg>
+        <span class="school-sign" aria-hidden="true">龍崗國中</span>
+        <button id="start" type="button">開始遊戲</button>
+      </div>
+      <header class="masthead">
+        <button
+          id="help-button"
+          type="button"
+          aria-label="查看遊戲道具"
+          aria-haspopup="dialog"
+          aria-controls="policies"
+        >
+          ?
+        </button>
+        <div class="hud">
+          <div class="life"><strong id="hearts" role="img"></strong></div>
+          <div id="fever" hidden>FEVER <span id="fever-time"></span></div>
+          <div class="scores">
+            <div class="best"><span>最高</span><strong id="best"></strong></div>
+            <div class="current"><span>本局</span><strong id="score"></strong></div>
+          </div>
+        </div>
+        <div class="tools">
+          <button id="show-ranks" class="quiet" type="button" aria-controls="ranking">
+            <span class="trophy" aria-hidden="true"></span>排行榜
+          </button>
+          <button id="pause" class="quiet" type="button" disabled>暫停</button>
+        </div>
+      </header>
+
+      <section class="cabinet" aria-label="遊戲">
+        <div class="field" id="field">
+          <canvas
+            id="game"
+            width="1200"
+            height="300"
+            aria-label="校園跑道，從灰階逐漸上色，跑滿三分鐘全彩"
+          ></canvas>
+          <div class="overlay" id="overlay">
+            <section class="panel" id="paused" aria-labelledby="pause-title" hidden>
+              <h2 id="pause-title">遊戲暫停</h2>
+              <div class="actions">
+                <button id="resume" class="primary" type="button">繼續</button>
+                <button id="home" class="quiet" type="button">放棄</button>
+              </div>
+            </section>
+            <section class="panel result" id="result" aria-labelledby="result-title" hidden>
+              <h2 id="result-title">跑酷結束</h2>
+              <p class="result-score">本局分數 <strong id="final-score">0</strong></p>
+              <div class="actions">
+                <button id="result-board" class="primary" type="button">查看排行榜</button>
+                <button id="retry" class="quiet" type="button">再跑一次</button>
+              </div>
+            </section>
+            <section class="panel ranking" id="ranking" aria-labelledby="ranks-title" hidden>
+              <div class="ranking-head">
+                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> 英雄排行榜</h2>
+                <button id="share-ranks" type="button">分享</button>
+                <button id="close-ranks" class="quiet" type="button">返回</button>
+              </div>
+              <p id="ranks-note" role="status" hidden></p>
+              <div class="ranking-scroll" tabindex="0" aria-label="排行榜名次">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">名次</th>
+                      <th scope="col">名稱</th>
+                      <th scope="col">班級</th>
+                      <th scope="col">分數</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rank-rows"></tbody>
+                </table>
+              </div>
+              <button id="rank-retry" class="primary" type="button" hidden>
+                再跑一次 <span aria-hidden="true">▶</span>
+              </button>
+            </section>
+          </div>
+        </div>
+        <footer class="controls">
+          <button id="duck" type="button">蹲</button>
+          <div class="feedback" id="feedback" aria-live="polite"></div>
+          <button id="jump" type="button">跳</button>
+        </footer>
+      </section>
+    </main>
+    <dialog id="player-dialog" aria-labelledby="player-title">
+      <form id="player-form" autocomplete="off">
+        <h2 id="player-title">報到</h2>
+        <div class="fields">
+          <label
+            >姓名<input
+              id="player-name"
+              required
+              maxlength="16"
+              placeholder="請輸入姓名"
+              enterkeyhint="next"
+          /></label>
+          <label
+            >班級<input
+              id="player-class"
+              required
+              maxlength="10"
+              placeholder="例如 701"
+              enterkeyhint="go"
+          /></label>
+        </div>
+        <p id="player-note" role="status" hidden>
+          此瀏覽器無法儲存資料，成績與姓名班級只能保留到關閉頁面。
+        </p>
+        <div class="actions">
+          <button type="button" id="cancel-player" class="quiet">返回</button>
+          <button type="submit" id="confirm-player" class="primary">開始</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="share-dialog" aria-labelledby="share-title">
+      <h2 id="share-title">分享成績</h2>
+      <textarea id="share-text" aria-label="分享文字" readonly rows="4"></textarea>
+      <p id="copy-status" role="status"></p>
+      <form method="dialog">
+        <button class="quiet" type="submit">關閉</button>
+        <button class="primary" type="button" id="copy-share" autofocus>複製文字</button>
+      </form>
+    </dialog>
+    <dialog id="policies" aria-labelledby="policies-title">
+      <form method="dialog">
+        <h2 id="policies-title">遊戲道具</h2>
+        <button type="submit" autofocus>返回</button>
+      </form>
+      <p class="instructions">點跑道、按空白鍵或 ↑ 跳躍，按住 ↓ 側滑最多 1 秒，按 P 暫停。</p>
+      <ul>
+        <li>
+          <span><canvas data-icon="white"></canvas><canvas data-icon="black"></canvas></span
+          ><strong>收集建議</strong>白色氣泡加 50 分，黑色氣泡扣 50 分。
+        </li>
+        <li>
+          <span><canvas data-icon="headphones"></canvas></span
+          ><strong>打掃音樂</strong>戴上耳機，無敵加速 8 秒，每撞碎一面牆加 100 分。
+        </li>
+        <li>
+          <span><canvas data-icon="party"></canvas></span
+          ><strong>節慶活動</strong>登上英雄排行榜時，彩炮為你慶祝。
+        </li>
+        <li>
+          <span><canvas data-icon="uniform"></canvas></span
+          ><strong>舒適校服</strong>身旁有星星時，可抵擋一次碰撞。校服效果不累加。
+        </li>
+        <li>
+          <span><canvas data-icon="vending"></canvas></span
+          ><strong>引進販賣機</strong>經過販賣機可補一格生命，最多三格。
+        </li>
+      </ul>
+    </dialog>
+  </body>
+</html>
