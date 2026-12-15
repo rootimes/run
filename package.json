@@ -1,0 +1,9 @@
+{
+  "name": "yu-tong-runner",
+  "private": true,
+  "scripts": {
+    "start": "node --experimental-sqlite server.mjs",
+    "test": "node --experimental-sqlite --test server.test.mjs"
+  },
+  "engines": { "node": ">=22.12" }
+}

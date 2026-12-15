@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import { createGameServer } from "./server.mjs";
+
+async function openBoard(t, dbFile = ":memory:") {
+  let time = Date.UTC(2026, 0, 1);
+  const server = createGameServer(dbFile, () => time);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = "http://127.0.0.1:" + server.address().port;
+  const close = () => new Promise(resolve => server.close(resolve));
+  t.after(() => server.listening && close());
+  async function post(path, data, cookie) {
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(cookie && { cookie }) },
+      body: JSON.stringify(data),
+    });
+  }
+  async function start(name, cookie, room = "701") {
+    const res = await post("/runs", { name, room }, cookie);
+    assert.equal(res.status, 201);
+    return { id: (await res.json()).id, cookie: res.headers.get("set-cookie").split(";")[0] };
+  }
+  return {
+    close, post, start,
+    score: (run, score) => post("/scores", { id: run.id, score }, run.cookie),
+    ranks: () => fetch(base + "/rank").then(res => res.json()),
+    advance: seconds => { time += seconds * 1000; },
+  };
+}
+
+async function checkTimeMigration(t, oldStart, oldEnd) {
+  const dir = mkdtempSync(join(tmpdir(), "runner-migration-"));
+  const file = join(dir, "scores.sqlite");
+  const db = new DatabaseSync(file);
+  try {
+    db.exec(`
+      CREATE TABLE runs (
+        id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, room TEXT NOT NULL,
+        "${oldStart}" INTEGER NOT NULL, score INTEGER, "${oldEnd}" INTEGER
+      );
+      CREATE INDEX ranked_runs ON runs(score DESC, "${oldEnd}", id) WHERE score IS NOT NULL;
+      INSERT INTO runs VALUES ('1', 'owner', '小明', '701', 100, 25, 110);
+      INSERT INTO runs VALUES ('2', 'owner', '小美', '701', 120, NULL, NULL);
+    `);
+    const board = await openBoard(t, file);
+    try {
+      assert.deepEqual(await board.ranks(), [{ id: "1", name: "小明", room: "701", score: 25 }]);
+      const times = db.prepare('SELECT "start", "end" FROM runs ORDER BY id').all();
+      assert.deepEqual(times.map(row => [row.start, row.end]), [[100, 110], [120, null]]);
+      assert.deepEqual(db.prepare("PRAGMA index_info(ranked_runs)").all().map(row => row.name),
+        ["score", "end", "id"]);
+    } finally { await board.close(); }
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+for (const [start, end] of [["started", "finished"], ["Start_at", "End_at"]]) {
+  test(`migrates ${start} and ${end} for completed and pending runs`,
+    t => checkTimeMigration(t, start, end));
+}
+
+test("concurrent retries, ownership, conflicting scores and persistence", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "runner-test-"));
+  try {
+    const file = join(dir, "scores.sqlite");
+    const board = await openBoard(t, file);
+    const run = await board.start("小明");
+    const other = await board.start("小美");
+    assert.equal((await board.score({ ...run, cookie: other.cookie }, 90)).status, 404);
+    const responses = await Promise.all(Array.from({ length: 12 }, () => board.score(run, 75)));
+    assert.equal(responses.filter(r => r.status === 201).length, 1);
+    assert.equal(responses.filter(r => r.status === 200).length, 11);
+    assert.equal((await board.score(run, 90)).status, 409);
+    await board.close();
+    const reopened = await openBoard(t, file);
+    try {
+      assert.equal((await reopened.score(run, 75)).status, 200);
+      assert.deepEqual(await reopened.ranks(), [{ id: run.id, name: "小明", room: "701", score: 75 }]);
+    } finally { await reopened.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("GET /rank shows ten distinct profiles, keeping each best score", async t => {
+  const board = await openBoard(t);
+  for (const score of [90, 21, 100]) await board.score(await board.start("阿文"), score);
+  await board.score(await board.start("阿文", undefined, "702"), 99);
+  for (let i = 0; i < 10; i++) await board.score(await board.start("玩家" + i), i);
+  const ranks = await board.ranks();
+  assert.equal(ranks.length, 10);
+  assert.deepEqual(ranks.map(row => row.score), [100, 99, 9, 8, 7, 6, 5, 4, 3, 2]);
+});
+
+test("start and finish quotas are separate, retries remain safe, the next minute recovers", async t => {
+  const board = await openBoard(t);
+  const first = await board.start("玩家");
+  board.advance(60);
+  const runs = await Promise.all(Array.from({ length: 8 }, () => board.start("玩家", first.cookie)));
+  const blockedStart = await board.post("/runs", { name: "改名", room: "702" }, first.cookie);
+  assert.equal(blockedStart.status, 429);
+  assert.equal(blockedStart.headers.get("retry-after"), "60");
+  for (const run of runs) assert.equal((await board.score(run, 15)).status, 201);
+  assert.equal((await board.score(first, 30)).status, 429);
+  assert.equal((await board.score(runs[0], 15)).status, 200);
+  await board.start("同網路的另一台裝置");
+  board.advance(60);
+  assert.equal((await board.score(first, 30)).status, 201);
+  await board.start("玩家", first.cookie);
+});
+
+test("the network quota covers attempts without a session and clears after the window", async t => {
+  const board = await openBoard(t);
+  for (let group = 0; group < 12; group++) {
+    const attempts = await Promise.all(Array.from({ length: 30 }, () => board.post("/scores", {})));
+    assert.ok(attempts.every(r => r.status === 400));
+  }
+  assert.equal((await board.post("/runs", { name: "新名字", room: "701" })).status, 429);
+  assert.deepEqual(await board.ranks(), []);
+  board.advance(60);
+  await board.start("正常玩家");
+});
