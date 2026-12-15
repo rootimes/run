@@ -42,15 +42,23 @@ test("the shared game revalidates HTML and serves hashed Vite assets", async t =
   const html = await page.text();
   assert.match(html, /data-rank="shared"/);
   const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]);
-  for (const ext of ["js", "css", "png", "mp3", "wav"]) {
+  assert.doesNotMatch(html, /\.png"|art\.js"/);
+  assert.equal(urls.filter(url => url.endsWith(".webp")).length, 5);
+  for (const ext of ["js", "css", "mp3", "wav"]) {
     assert.ok(urls.some(url => url.endsWith("." + ext)), ext);
   }
   for (const url of urls) {
     assert.match(url, /-[\w-]{8,}\.[a-z0-9]+$/);
     const res = await fetch(base + url);
     assert.equal(res.status, 200, url);
+    if (url.endsWith(".webp")) {
+      assert.equal(res.headers.get("content-type"), "image/webp");
+      const bytes = Buffer.from(await res.arrayBuffer());
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    }
+    if (url.endsWith(".js")) assert.doesNotMatch(await res.text(), /data:image\/png;base64,/);
     assert.match(res.headers.get("cache-control"), /immutable/);
-    await res.body.cancel();
+    if (!res.bodyUsed) await res.body.cancel();
   }
   assert.equal((await fetch(base + "/game.js")).status, 404);
 });

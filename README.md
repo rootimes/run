@@ -6,6 +6,8 @@
 - `npm start` 先建置再啟動 Node.js，開啟 <http://127.0.0.1:8000> 可測試 SQLite 共用排行榜。
 - `npm run build` 將 `public/` 建置至 `dist/`。每次會清空此輸出目錄。首頁每次重新驗證，JS、CSS、圖片及音訊的網址含內容雜湊。請勿在 CDN 強制快取首頁。
 
+正式建置時，Vite 使用 Sharp 將首頁與角色 PNG 轉為 WebP，保留原尺寸與透明度。`art.js` 內的素材圖會獨立輸出為無損 WebP，避免影響像素去背。原始檔維持不變。
+
 要讓不同裝置共用成績，請將服務部署在玩家能連到的主機上。`HOST` 和 `PORT` 可設定監聽位址及連接埠。
 
 遊戲的對局與限流紀錄共用 `data/yu-tong-runner.sqlite`。若此檔案尚未建立，服務會依序尋找並沿用舊版的 `longgang-runner.sqlite`、`rank.sqlite` 或 `leaderboard.sqlite`。可用 `RUNNER_DB` 指定其他資料庫路徑。部署時請使用持久化磁碟。
