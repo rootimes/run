@@ -17,7 +17,7 @@
     <main class="machine">
       <div class="cover">
         <span class="candidate" role="img" aria-label="二號">2</span>
-        <img src="assets/cover.png" alt="yu-tong runner｜龍岡國中 115 學年度 · 進擊葉雨彤" draggable="false" />
+        <img src="assets/cover.png?v=campus" alt="yu-tong runner｜龍岡國中 115 學年度 · 進擊葉雨彤" draggable="false" />
         <svg class="school-ribbon" viewBox="0 0 540 720" aria-hidden="true">
           <path
             fill="#ffdb34"
@@ -34,6 +34,12 @@
         </svg>
         <span class="school-sign" aria-hidden="true">龍岡國中</span>
         <button id="start" type="button">開始遊戲</button>
+        <button id="invite" type="button" aria-label="找朋友一起玩" title="找朋友一起玩" aria-haspopup="dialog" aria-controls="share-dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M6 12 18 5M6 12l12 7" fill="none" stroke="currentColor" stroke-width="2.5"/>
+            <circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="4"/><circle cx="18" cy="19" r="4"/>
+          </svg>
+        </button>
       </div>
       <header class="masthead">
         <button
@@ -92,7 +98,7 @@
             </section>
             <section class="panel ranking" id="ranking" aria-labelledby="ranks-title" hidden>
               <div class="ranking-head">
-                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">本機排行榜</span></h2>
+                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">排行榜</span></h2>
                 <button id="share-ranks" type="button">分享</button>
                 <button id="close-ranks" class="quiet" type="button">返回</button>
               </div>
@@ -185,7 +191,7 @@
         </li>
         <li>
           <span><canvas data-icon="party"></canvas></span
-          ><strong>節慶活動</strong>登上英雄排行榜時，彩炮為你慶祝。
+          ><strong>節慶活動</strong>登上排行榜時，彩炮為你慶祝。
         </li>
         <li>
           <span><canvas data-icon="uniform"></canvas></span

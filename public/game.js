@@ -37,7 +37,6 @@ const paper = "#ffffff";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const storageKey = "yu-tong-runner-v1";
 const sharedRank = document.documentElement.dataset.rank === "shared";
-if (sharedRank) $("ranks-label").textContent = "共用排行榜";
 
 const maxSpeed = 214;
 const pointsPerLevel = 5000;
@@ -481,8 +480,8 @@ async function showRanks(entry = mode === "result" ? game.entry : null) {
       : "我本局跑了 " +
         format(score()) +
         " 分" +
-        (place ? "，在" + (sharedRank ? "共用排行榜" : "這台裝置上") + "排名第 " + place + "！" : "！");
-  $("share-ranks").dataset.message = "《" + document.title + "》" + result + "一起來挑戰校園跑酷吧！";
+        (place ? "，排行榜第 " + place + " 名！" : "！");
+  $("share-ranks").dataset.message = "《進擊！葉雨彤 2 號》" + result + "一起來挑戰校園跑酷吧！";
   setNote("ranks-note", sharedRank ? "同班同名只列最高分。" :
     storageAvailable ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。");
   const list = document.querySelector(".ranking-scroll");
@@ -563,14 +562,21 @@ $("show-ranks").addEventListener("click", () => {
   if (mode === "ranking") closeRanks();
   else showRanks();
 });
+function showShareDialog(title, message) {
+  $("share-title").textContent = title;
+  $("share-text").value = message;
+  $("copy-status").textContent = "複製後，就能貼到 LINE 或其他聊天視窗。";
+  $("share-dialog").showModal();
+}
+$("invite").addEventListener("click", () => {
+  showShareDialog("找朋友一起玩", "一起玩《進擊！葉雨彤 2 號》，看看誰能跑得更遠！\nhttps://yutong.wkzlife.com/");
+});
 $("share-ranks").addEventListener("click", () => {
   const text = $("share-ranks").dataset.message;
   const link = /^https?:$/.test(location.protocol)
     ? "\n" + location.origin + location.pathname
     : "";
-  $("share-text").value = text.replace("》", "》\n").replace("！一起", "！\n一起") + link;
-  $("copy-status").textContent = "複製後，就能貼到 LINE 或其他聊天視窗。";
-  $("share-dialog").showModal();
+  showShareDialog("分享成績", text.replace("》", "》\n").replace("！一起", "！\n一起") + link);
 });
 $("copy-share").addEventListener("click", async () => {
   const field = $("share-text");
