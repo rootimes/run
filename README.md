@@ -46,7 +46,9 @@ systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runn
 
 ## 背景音樂
 
-首次點擊或按鍵後開始播放。點選 ♫ 可切換音樂，瀏覽器會記住靜音設定。遊戲暫停或切到其他分頁時，配樂也會暫停。
+首次點擊或按鍵後開始播放。點選 ♫ 可切換音樂和音效，瀏覽器會記住靜音設定。遊戲暫停或切到其他分頁時，配樂也會暫停。
+
+每吃到一顆白色氣泡就播放一次固定音高的短音。音效改編自 EZduzziteh 的 [Pop sounds](https://opengameart.org/content/pop-sounds-0)（CC0），將 `pop3.wav` 剪短、調音後存放於 `public/assets/sounds/`。
 
 以下曲目皆以 [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hant) 釋出，遊戲使用的 MP3 存在 `public/assets/music/`，已調整音量及剪輯長度。
 

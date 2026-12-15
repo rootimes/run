@@ -45,7 +45,7 @@
         >
           ?
         </button>
-        <button id="music-toggle" type="button" aria-label="背景音樂" aria-pressed="false">
+        <button id="music-toggle" type="button" aria-label="音樂和音效" aria-pressed="false">
           <span aria-hidden="true">♫</span>
         </button>
         <div class="hud">
@@ -82,7 +82,7 @@
             </section>
             <section class="panel result" id="result" aria-labelledby="result-title" hidden>
               <h2 id="result-title">跑酷結束</h2>
-              <p class="result-score">本局分數 <strong id="final-score">0</strong></p>
+              <p class="result-score">本局分數 <strong id="final-score">0</strong><span id="best-combo"></span></p>
               <p id="submit-status" role="status" hidden></p>
               <div class="actions">
                 <button id="resubmit" class="quiet" type="button" hidden>重送成績</button>
@@ -171,6 +171,10 @@
       </form>
       <p class="instructions">點跑道、按空白鍵或 ↑ 跳躍，按住 ↓ 側滑最多 1 秒，按 P 暫停。</p>
       <ul>
+        <li>
+          <span><canvas data-icon="white"></canvas></span
+          ><strong>氣泡連擊</strong>每吃 3 顆白色氣泡，依序額外加 100、150、200 分，之後每組加 200 分。撞牆或吃到黑色氣泡會中斷連擊，FEVER 期間除外。
+        </li>
         <li>
           <span><canvas data-icon="white"></canvas><canvas data-icon="black"></canvas></span
           ><strong>收集建議</strong>白色氣泡加 50 分，黑色氣泡扣 50 分。

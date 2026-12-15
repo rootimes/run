@@ -15,6 +15,7 @@ const assets = new Map([
   ["/assets/art.js", "text/javascript"],
   ["/assets/music/happy-adventure.mp3", "audio/mpeg"],
   ["/assets/music/flowerbed-fields.mp3", "audio/mpeg"],
+  ["/assets/sounds/combo.wav", "audio/wav"],
   ...["cover", "runner", "rush", "slide"].map(name => ["/assets/" + name + ".png", "image/png"]),
 ]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -158,7 +159,7 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
           const content = await readFile(resolve(publicDir, path.slice(1)));
           const type = assets.get(path);
           res.setHeader("Content-Type", type);
-          if (type === "audio/mpeg") return sendMusic(req, res, content);
+          if (type.startsWith("audio/")) return sendMusic(req, res, content);
           return res.end(content);
         }
       }

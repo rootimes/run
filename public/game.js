@@ -131,11 +131,66 @@ music.volume = 0.55;
 music.preservesPitch = true;
 let musicReady = false;
 let currentTrack = "";
+const comboSound = { url: "assets/sounds/combo.wav?v=bubble3" };
+let effects;
+let activeSound;
+
+async function loadEffect(sound) {
+  try {
+    const response = await fetch(sound.url);
+    if (!response.ok) throw new Error(response.statusText);
+    sound.buffer = await effects.decodeAudioData(await response.arrayBuffer());
+  } catch {
+    sound.audio = new Audio(sound.url);
+  }
+}
+
+// Unlock audio on a user gesture before the first wall arrives.
+function enableEffects() {
+  if (records.musicMuted) return;
+  if (!effects && !comboSound.audio) {
+    try {
+      effects = new AudioContext({ latencyHint: "interactive" });
+    } catch {
+      // Older browsers can still play the clips as ordinary audio.
+    }
+    if (effects && location.protocol !== "file:") loadEffect(comboSound);
+    else comboSound.audio = new Audio(comboSound.url);
+  }
+  if (effects && effects.state !== "running") effects.resume().catch(() => {});
+}
+
+function stopCombo() {
+  activeSound?.stop();
+  activeSound = null;
+  comboSound.audio?.pause();
+}
+
+function playCombo() {
+  if (records.musicMuted || document.hidden || mode !== "running") return;
+  const sound = comboSound;
+  stopCombo();
+  if (sound.buffer && effects.state === "running") {
+    const source = effects.createBufferSource();
+    source.buffer = sound.buffer;
+    source.connect(effects.destination);
+    source.onended = () => {
+      if (activeSound === source) activeSound = null;
+    };
+    activeSound = source;
+    source.start();
+  } else {
+    sound.audio ??= new Audio(sound.url);
+    sound.audio.currentTime = 0;
+    sound.audio.play().catch(() => {});
+  }
+}
 
 function syncMusic() {
   const enabled = musicReady && !records.musicMuted;
+  if (records.musicMuted || document.hidden || mode !== "running") stopCombo();
   musicToggle.setAttribute("aria-pressed", String(enabled));
-  musicToggle.title = enabled ? "關閉背景音樂" : "開啟背景音樂";
+  musicToggle.title = enabled ? "關閉音樂和音效" : "開啟音樂和音效";
   if (!enabled || document.hidden || mode === "paused") {
     music.pause();
     return;
@@ -157,16 +212,20 @@ function syncMusic() {
 }
 
 function enableMusic(event) {
-  if (musicReady || musicToggle.contains(event.target)) return;
+  if (musicToggle.contains(event.target)) return;
+  enableEffects();
+  if (musicReady) return;
   musicReady = true;
   syncMusic();
 }
 
+document.addEventListener("pointerup", enableEffects);
 document.addEventListener("click", enableMusic, { capture: true });
 document.addEventListener("keydown", enableMusic, { capture: true });
 musicToggle.addEventListener("click", () => {
   records.musicMuted = musicReady && !records.musicMuted;
   musicReady = true;
+  enableEffects();
   persist();
   syncMusic();
 });
@@ -179,6 +238,9 @@ function newRun() {
     elapsed: 0,
     slideTime: 0,
     bonus: 0,
+    combo: 0,
+    bestCombo: 0,
+    comboAt: 0,
     hp: 3,
     armor: false,
     fever: 0,
@@ -340,6 +402,7 @@ function endRun() {
   persist();
   updateHud();
   $("final-score").textContent = format(entry.score);
+  $("best-combo").textContent = game.bestCombo ? " · 最長 " + game.bestCombo + " 連擊" : "";
   feedback("跑酷結束");
   setNote("submit-status", "");
   $("resubmit").hidden = true;
@@ -747,9 +810,23 @@ function awardPoints(amount) {
   return amount;
 }
 
+function collectWhiteBubble() {
+  awardPoints(50);
+  feedback("白色氣泡 +50");
+  game.combo++;
+  game.comboAt = game.elapsed;
+  game.bestCombo = Math.max(game.bestCombo, game.combo);
+  if (game.combo % 3 !== 0) return;
+  const bonus = Math.min(200, 50 + 50 * (game.combo / 3));
+  awardPoints(bonus);
+  feedback(game.combo + " 連擊！+" + bonus);
+  burst(playerX, ground - game.lift - 16, 10);
+}
+
 function collide(item, x, y) {
   if (item.used) return;
   item.used = true;
+  if (!game.fever && (item.type === "brick" || item.type === "black")) game.combo = 0;
   switch (item.type) {
     case "brick":
       if (game.fever > 0) {
@@ -771,8 +848,7 @@ function collide(item, x, y) {
       }
       break;
     case "white":
-      awardPoints(50);
-      feedback("白色氣泡 +50");
+      collectWhiteBubble();
       break;
     case "black":
       if (game.fever > 0) {
@@ -1311,6 +1387,43 @@ function drawRunner() {
   ctx.restore();
 }
 
+function drawCombo() {
+  if (!game.combo) return;
+  const age = game.elapsed - game.comboAt;
+  const pulse = reduceMotion ? 1 : 1 + 0.15 * Math.max(0, 1 - age / 0.18) ** 2;
+  const milestone = game.combo % 3 === 0;
+  ctx.save();
+  ctx.translate(32, 24 - skyExtra);
+  ctx.scale(pulse, pulse);
+  ctx.transform(1, 0, -0.18, 1, 0, 0);
+  ctx.lineJoin = "round";
+  ctx.textAlign = "center";
+
+  const number = "×" + game.combo;
+  const ink = "#163468";
+  ctx.font = "1000 23px Arial, sans-serif";
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 5;
+  ctx.strokeText(number, 0, 0, 48);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 3;
+  ctx.strokeText(number, 0, 0, 48);
+  const gold = ctx.createLinearGradient(0, -15, 0, 0);
+  gold.addColorStop(0, "#fffbd1");
+  gold.addColorStop(0.55, "#ffdf43");
+  gold.addColorStop(1, "#ff940d");
+  ctx.fillStyle = milestone ? gold : "#ffffff";
+  ctx.fillText(number, 0, 0, 48);
+
+  ctx.font = "1000 10px Arial, sans-serif";
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "white";
+  ctx.strokeText("COMBO", 0, 11);
+  ctx.fillStyle = ink;
+  ctx.fillText("COMBO", 0, 11);
+  ctx.restore();
+}
+
 function drawScoreNotice(notice) {
   const age = game.elapsed - notice.start;
   ctx.save();
@@ -1360,6 +1473,7 @@ function render() {
     }
   }
   drawRunner();
+  drawCombo();
   for (const notice of game.notices) drawScoreNotice(notice);
   for (const part of [...game.sparks, ...confetti]) {
     ctx.fillStyle = part.color;
@@ -1384,10 +1498,16 @@ function frame(now) {
   const dt = Math.min(0.05, (now - (previousFrame ?? now)) / 1000);
   previousFrame = now;
   if (mode === "running") {
+    const previousComboAt = game.comboAt;
     accumulator += dt;
     while (accumulator >= fixedStep && mode === "running") {
       step(fixedStep);
       accumulator -= fixedStep;
+    }
+    // Trigger one note and the visual accent on the first frame with the new count.
+    if (game.combo && game.comboAt !== previousComboAt && mode === "running") {
+      game.comboAt = game.elapsed;
+      playCombo();
     }
     updateMusicTempo(dt);
     updateHud();
