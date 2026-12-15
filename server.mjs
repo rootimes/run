@@ -1,23 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { isIP } from "node:net";
-import { dirname, resolve } from "node:path";
+import { dirname, extname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
-const publicDir = resolve(root, "public");
-const assets = new Map([
-  ["/style.css", "text/css"],
-  ["/game.js", "text/javascript"],
-  ["/assets/art.js", "text/javascript"],
-  ["/assets/music/happy-adventure.mp3", "audio/mpeg"],
-  ["/assets/music/flowerbed-fields.mp3", "audio/mpeg"],
-  ["/assets/sounds/combo.wav", "audio/wav"],
-  ...["cover", "runner", "rush", "slide"].map(name => ["/assets/" + name + ".png", "image/png"]),
+const publicDir = resolve(root, "dist");
+const assetTypes = new Map([
+  [".css", "text/css"],
+  [".js", "text/javascript"],
+  [".mp3", "audio/mpeg"],
+  [".wav", "audio/wav"],
+  [".png", "image/png"],
 ]);
+if (!existsSync(resolve(publicDir, "index.html"))) {
+  throw new Error("Missing dist/index.html. Run npm run build first.");
+}
+const assets = new Map();
+for (const file of readdirSync(resolve(publicDir, "assets"))) {
+  const type = assetTypes.get(extname(file));
+  if (type) assets.set("/assets/" + file, type);
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const day = 86400;
 
@@ -33,10 +39,9 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-// Browsers request byte ranges when resuming a track after FEVER.
+// Browsers request byte ranges when seeking or resuming audio.
 function sendMusic(req, res, audio) {
   res.setHeader("Accept-Ranges", "bytes");
-  res.setHeader("Cache-Control", "public, max-age=3600");
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
   if (!range || (!range[1] && !range[2])) return res.end(audio);
 
@@ -159,6 +164,7 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
           const content = await readFile(resolve(publicDir, path.slice(1)));
           const type = assets.get(path);
           res.setHeader("Content-Type", type);
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
           if (type.startsWith("audio/")) return sendMusic(req, res, content);
           return res.end(content);
         }

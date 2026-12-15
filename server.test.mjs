@@ -35,9 +35,30 @@ async function openBoard(t, dbFile = ":memory:", options) {
   };
 }
 
+test("the shared game revalidates HTML and serves hashed Vite assets", async t => {
+  const { base } = await openBoard(t);
+  const page = await fetch(base);
+  assert.equal(page.headers.get("cache-control"), "no-cache");
+  const html = await page.text();
+  assert.match(html, /data-rank="shared"/);
+  const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]);
+  for (const ext of ["js", "css", "png", "mp3", "wav"]) {
+    assert.ok(urls.some(url => url.endsWith("." + ext)), ext);
+  }
+  for (const url of urls) {
+    assert.match(url, /-[\w-]{8,}\.[a-z0-9]+$/);
+    const res = await fetch(base + url);
+    assert.equal(res.status, 200, url);
+    assert.match(res.headers.get("cache-control"), /immutable/);
+    await res.body.cancel();
+  }
+  assert.equal((await fetch(base + "/game.js")).status, 404);
+});
+
 test("music supports byte ranges for browser playback", async t => {
   const { base } = await openBoard(t);
-  const url = base + "/assets/music/flowerbed-fields.mp3";
+  const html = await (await fetch(base)).text();
+  const url = base + html.match(/src="(\/assets\/flowerbed-fields-[\w-]+\.mp3)"/)[1];
   const full = await fetch(url);
   assert.equal(full.headers.get("content-type"), "audio/mpeg");
   const audio = Buffer.from(await full.arrayBuffer());

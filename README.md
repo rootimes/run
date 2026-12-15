@@ -1,6 +1,10 @@
 # yu-tong runner
 
-共用排行榜需要 Node.js 22.12 或更新版本。在專案目錄執行 `npm start`，用瀏覽器開啟 <http://127.0.0.1:8000>。後端從 `public/` 提供前端頁面、程式和遊戲素材。直接開啟 `public/index.html` 可玩本機版，成績存在該瀏覽器。
+使用 Node.js 22.12 或更新版本。在專案目錄執行 `npm ci --include=dev` 安裝 Vite 和鎖定版本的相依套件。
+
+- `npm run dev` 啟動 Vite，開啟終端機顯示的網址即可開發前端。成績保存在該瀏覽器。直接開啟 `public/index.html` 也能離線遊玩。
+- `npm start` 先建置再啟動 Node.js，開啟 <http://127.0.0.1:8000> 可測試 SQLite 共用排行榜。
+- `npm run build` 將 `public/` 建置至 `dist/`。每次會清空此輸出目錄。首頁每次重新驗證，JS、CSS、圖片及音訊的網址含內容雜湊。請勿在 CDN 強制快取首頁。
 
 要讓不同裝置共用成績，請將服務部署在玩家能連到的主機上。`HOST` 和 `PORT` 可設定監聽位址及連接埠。
 
@@ -11,16 +15,17 @@
 一台 AWS Lightsail 或 EC2 即可。Caddy 提供圖片、音樂、JavaScript 和 CSS，並將首頁、`/runs`、`/scores`、`/rank` 轉給 Node.js。首頁經過 Node.js 才會啟用共用排行榜。
 
 1. 將網域的 DNS A 記錄指向主機的固定 IPv4。開放 TCP 80、443，SSH 22 限管理用 IP。Node.js 只監聽 `127.0.0.1:8000`，不用對外開放。
-2. 在主機上安裝系統層級的 [Node.js 24 LTS](https://nodejs.org/en/download)，確認 `/usr/bin/node` 或 `/usr/local/bin/node` 可用。將 `server.mjs`、`public/`、`deploy/` 上傳到同一個目錄。
+2. 在主機上安裝系統層級的 [Node.js 24 LTS](https://nodejs.org/en/download)，確認 `/usr/bin/node` 或 `/usr/local/bin/node` 可用。在專案根目錄執行以下指令。
 3. `deploy/` 內的 `.example` 檔案是部署範本。以下指令會在 Ubuntu 24.04 上以正式檔名安裝設定。首次安裝前，請將 `run.example.com` 改為實際網域。
 
 ```sh
 DOMAIN=run.example.com
 sudo apt update
 sudo apt install caddy
+npm ci --include=dev && npm run build
 sudo install -d /opt/yu-tong-runner
 sudo install -m 644 server.mjs /opt/yu-tong-runner/
-sudo cp -R public /opt/yu-tong-runner/
+sudo cp -R dist /opt/yu-tong-runner/
 sudo install -m 644 deploy/yu-tong-runner.service.example /etc/systemd/system/yu-tong-runner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now yu-tong-runner
@@ -32,7 +37,19 @@ sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 以上指令會取代預設 Caddyfile。若主機已有其他網站，請將本站設定加入現有檔案。DNS 生效後，[Caddy 會自動申請及續期 HTTPS 憑證](https://caddyserver.com/docs/automatic-https)，並將 HTTP 轉向 HTTPS。簽發完成後，執行 `curl -fsS "https://$DOMAIN/rank"` 確認排行榜回傳 JSON。
 
-systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runner/yu-tong-runner.sqlite`。更新遊戲時重新複製程式和素材，執行 `sudo systemctl restart yu-tong-runner`。
+systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runner/yu-tong-runner.sqlite`。使用上述範本時，更新前先重新建置，再複製 `server.mjs` 和 `dist/`，最後執行 `sudo systemctl restart yu-tong-runner`。
+
+### Lightsail 直接從 ~/run 執行
+
+若 systemd 已直接執行專案內的 `server.mjs`，無需複製到 `/opt`。首次切換時，若 Caddy 自行處理 `/assets/*`，請將該站的靜態根目錄從 `public` 改為 `dist`，確認 Caddy 有讀取權限並重新載入。若所有請求都反向代理到 Node.js，沿用原設定即可。
+
+```sh
+cd ~/run &&
+git pull --ff-only &&
+npm ci --include=dev &&
+npm run build &&
+sudo systemctl restart yu-tong-runner
+```
 
 ## 排行榜規則
 

@@ -130,7 +130,7 @@ music.volume = 0.55;
 music.preservesPitch = true;
 let musicReady = false;
 let currentTrack = "";
-const comboSound = { url: "assets/sounds/combo.wav?v=bubble3" };
+const comboSound = { url: $("combo-sound").src };
 let effects;
 let activeSound;
 
@@ -198,7 +198,7 @@ function syncMusic() {
   const track = mode === "running" ? "flowerbed-fields" : "happy-adventure";
   if (currentTrack !== track) {
     currentTrack = track;
-    music.src = "assets/music/" + track + ".mp3";
+    music.src = $(track).src;
     music.playbackRate = 1;
   }
   if (music.paused) {
