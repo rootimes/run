@@ -20,11 +20,42 @@ const pace = 1.2;
 const paper = "#ffffff";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const storageKey = "yu-tong-runner-v1";
+const sharedRank = document.documentElement.dataset.rank === "shared";
+if (sharedRank) $("ranks-label").textContent = "共用排行榜";
 
 const maxSpeed = 214;
-const leaderboardSize = 10;
+const rankLimit = 10;
 const speedAt = (seconds) => Math.min(maxSpeed, 115 + seconds * 1.18);
-const topScores = (entries) => entries.sort((a, b) => b.score - a.score).slice(0, leaderboardSize);
+function topScores(entries) {
+  const best = new Map();
+  for (const entry of entries) {
+    const key = JSON.stringify([entry.room, entry.name]);
+    if (!best.has(key) || entry.score > best.get(key).score) best.set(key, entry);
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, rankLimit);
+}
+
+async function rankRequest(path, body) {
+  const response = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (response.ok) return response.json();
+  const message = response.status === 429
+    ? "操作太頻繁，請在 " + (response.headers.get("Retry-After") || 60) + " 秒後再試。"
+    : (await response.json()).error;
+  const error = new Error(message);
+  error.status = response.status;
+  throw error;
+}
+
+function setNote(id, message) {
+  $(id).textContent = message;
+  $(id).hidden = !message;
+}
 
 // Local player profile and rankings
 function readLocal() {
@@ -159,27 +190,48 @@ function askPlayer() {
   $("player-name").value = records.name;
   $("player-class").value = records.room;
   $("player-note").hidden = storageAvailable;
+  setNote("start-status", "");
   $("player-dialog").showModal();
   $(!records.name ? "player-name" : !records.room ? "player-class" : "confirm-player").focus();
 }
 
 $("cancel-player").onclick = () => $("player-dialog").close();
-$("player-form").addEventListener("submit", (event) => {
+$("player-dialog").addEventListener("cancel", (event) => {
+  if ($("confirm-player").disabled) event.preventDefault();
+});
+$("player-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if ($("confirm-player").disabled) return;
   for (const id of ["player-name", "player-class"]) {
     const input = $(id);
     input.value = input.value.trim();
     if (!input.reportValidity()) return;
   }
-  records.name = $("player-name").value;
-  records.room = $("player-class").value;
+  const name = $("player-name").value;
+  const room = $("player-class").value;
+  let runId;
+  if (sharedRank) {
+    $("confirm-player").disabled = $("cancel-player").disabled = true;
+    setNote("start-status", "正在建立這一局…");
+    try {
+      runId = (await rankRequest("/runs", { name, room })).id;
+    } catch (error) {
+      setNote("start-status", error.status ? error.message : "連線失敗，請再試一次。");
+      return;
+    } finally {
+      $("confirm-player").disabled = $("cancel-player").disabled = false;
+    }
+  }
+  records.name = name;
+  records.room = room;
   persist();
   $("player-dialog").close();
-  startRun();
+  startRun(runId);
 });
 
-function startRun() {
+function startRun(runId) {
   game = newRun();
+  game.runId = runId;
   confetti = [];
   updateHud();
   feedback("跨越矮牆，側滑穿過懸空牆");
@@ -202,7 +254,7 @@ function endRun() {
   if (mode !== "running" || game.registered) return;
   game.registered = true;
   const entry = {
-    id: globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random(),
+    id: game.runId ?? globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + Math.random(),
     name: records.name,
     room: records.room,
     score: score(),
@@ -215,29 +267,75 @@ function endRun() {
   updateHud();
   $("final-score").textContent = format(entry.score);
   feedback("跑酷結束");
+  setNote("submit-status", "");
+  $("resubmit").hidden = true;
   show("result");
+  if (sharedRank) submitResult();
 }
 
-function showRanks(entry = mode === "result" ? game.entry : null) {
+function submitResult() {
+  if (game.entry && !game.submission) game.submission = saveResult(game);
+}
+
+async function saveResult(run) {
+  $("resubmit").hidden = true;
+  $("result-board").disabled = true;
+  setNote("submit-status", "正在送出成績…");
+  try {
+    await rankRequest("/scores", { id: run.runId, score: run.entry.score });
+    run.submitFailed = false;
+    if (game === run) setNote("submit-status", "成績已登錄。");
+  } catch (error) {
+    run.submitFailed = true;
+    if (game === run) {
+      setNote("submit-status", error.status ? error.message : "未能確認送出結果，可重送這一局。");
+      $("resubmit").hidden = [400, 404, 409].includes(error.status);
+    }
+  } finally {
+    run.submission = null;
+    if (game === run) $("result-board").disabled = false;
+  }
+}
+$("resubmit").addEventListener("click", submitResult);
+
+let rankView = 0;
+async function showRanks(entry = mode === "result" ? game.entry : null) {
   if (mode === "running") pauseRun();
   returnFromRanks = mode;
+  $("rank-retry").hidden = mode !== "result";
+  show("ranking");
+  const view = ++rankView;
   const rows = $("rank-rows");
   rows.replaceChildren();
-  records.ranks.forEach((rank, index) => {
+  let ranks = records.ranks;
+  if (sharedRank) {
+    $("share-ranks").disabled = true;
+    setNote("ranks-note", "正在讀取排行榜…");
+    try {
+      // The toolbar can open the board while the result is still being saved.
+      if (entry && game.submission) await game.submission;
+      ranks = await rankRequest("/rank");
+    } catch {
+      if (view === rankView && mode === "ranking") setNote("ranks-note", "讀取失敗，請返回後再試一次。");
+      return;
+    }
+    if (view !== rankView || mode !== "ranking") return;
+  }
+  $("share-ranks").disabled = false;
+  ranks.forEach((rank, index) => {
     const row = rows.insertRow();
     if (rank.id === entry?.id) row.classList.add("new-entry");
     for (const value of [index + 1, rank.name, rank.room || "—", rank.score]) {
       row.insertCell().textContent = typeof value === "number" ? format(value) : value;
     }
   });
-  if (records.ranks.length === 0) {
+  if (ranks.length === 0) {
     const cell = rows.insertRow().insertCell();
     cell.colSpan = 4;
     cell.className = "empty";
     cell.textContent = "先跑一局，就能登錄成績。";
   }
-  const listed = entry && records.ranks.some((rank) => rank.id === entry.id);
-  const place = listed ? records.ranks.findIndex((rank) => rank.id === entry.id) + 1 : 0;
+  const place = entry ? ranks.findIndex((rank) => rank.id === entry.id) + 1 : 0;
   const result =
     returnFromRanks === "menu"
       ? records.best
@@ -246,17 +344,15 @@ function showRanks(entry = mode === "result" ? game.entry : null) {
       : "我本局跑了 " +
         format(score()) +
         " 分" +
-        (place ? "，在這台裝置上排名第 " + place + "！" : "！");
+        (place ? "，在" + (sharedRank ? "共用排行榜" : "這台裝置上") + "排名第 " + place + "！" : "！");
   $("share-ranks").dataset.message = "《" + document.title + "》" + result + "一起來挑戰校園跑酷吧！";
-  $("ranks-note").hidden = storageAvailable;
-  $("ranks-note").textContent = storageAvailable ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。";
-  $("rank-retry").hidden = mode !== "result";
-  show("ranking");
+  setNote("ranks-note", sharedRank ? "同班同名只列最高分。" :
+    storageAvailable ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。");
   const list = document.querySelector(".ranking-scroll");
   list.scrollTop = 0;
   const selected = rows.querySelector(".new-entry");
   if (selected) list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2);
-  if (listed && !reduceMotion) {
+  if (place && !reduceMotion) {
     confetti = Array.from({ length: 70 }, (_, i) => ({
       x: i % 2 ? 12 : width - 12,
       y: range(65, 122),
@@ -270,7 +366,7 @@ function showRanks(entry = mode === "result" ? game.entry : null) {
 
 function closeRanks() {
   confetti = [];
-  if (returnFromRanks === "result" && game.registered) {
+  if (returnFromRanks === "result" && game.registered && !game.submitFailed && !game.submission) {
     game = newRun();
     updateHud();
     show("menu");

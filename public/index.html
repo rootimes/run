@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-rank="local">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -80,14 +80,16 @@
             <section class="panel result" id="result" aria-labelledby="result-title" hidden>
               <h2 id="result-title">跑酷結束</h2>
               <p class="result-score">本局分數 <strong id="final-score">0</strong></p>
+              <p id="submit-status" role="status" hidden></p>
               <div class="actions">
+                <button id="resubmit" class="quiet" type="button" hidden>重送成績</button>
                 <button id="result-board" class="primary" type="button">查看排行榜</button>
                 <button id="retry" class="quiet" type="button">再跑一次</button>
               </div>
             </section>
             <section class="panel ranking" id="ranking" aria-labelledby="ranks-title" hidden>
               <div class="ranking-head">
-                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> 英雄排行榜</h2>
+                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">本機排行榜</span></h2>
                 <button id="share-ranks" type="button">分享</button>
                 <button id="close-ranks" class="quiet" type="button">返回</button>
               </div>
@@ -142,6 +144,7 @@
         <p id="player-note" role="status" hidden>
           此瀏覽器無法儲存資料，成績與姓名班級只能保留到關閉頁面。
         </p>
+        <p id="start-status" role="status" hidden></p>
         <div class="actions">
           <button type="button" id="cancel-player" class="quiet">返回</button>
           <button type="submit" id="confirm-player" class="primary">開始</button>

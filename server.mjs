@@ -114,7 +114,8 @@ export function createGameServer(dbFile, clock = Date.now) {
     }
   }
 
-  const index = readFileSync(resolve(publicDir, "index.html"), "utf8");
+  const index = readFileSync(resolve(publicDir, "index.html"), "utf8")
+    .replace('data-rank="local"', 'data-rank="shared"');
   const server = createServer(async (req, res) => {
     try {
       const path = req.url.split("?")[0];
