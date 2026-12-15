@@ -16,6 +16,7 @@ const assetTypes = new Map([
   [".wav", "audio/wav"],
   [".png", "image/png"],
   [".webp", "image/webp"],
+  [".svg", "image/svg+xml"],
 ]);
 if (!existsSync(resolve(publicDir, "index.html"))) {
   throw new Error("Missing dist/index.html. Run npm run build first.");

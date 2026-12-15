@@ -41,6 +41,7 @@ test("the shared game revalidates HTML and serves hashed Vite assets", async t =
   assert.equal(page.headers.get("cache-control"), "no-cache");
   const html = await page.text();
   assert.match(html, /data-rank="shared"/);
+  assert.match(html, /rel="icon"[^>]+href="\/assets\/favicon-[\w-]+\.svg"/);
   const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]);
   assert.doesNotMatch(html, /\.png"|art\.js"/);
   assert.equal(urls.filter(url => url.endsWith(".webp")).length, 5);
@@ -51,6 +52,7 @@ test("the shared game revalidates HTML and serves hashed Vite assets", async t =
     assert.match(url, /-[\w-]{8,}\.[a-z0-9]+$/);
     const res = await fetch(base + url);
     assert.equal(res.status, 200, url);
+    if (url.endsWith(".svg")) assert.equal(res.headers.get("content-type"), "image/svg+xml");
     if (url.endsWith(".webp")) {
       assert.equal(res.headers.get("content-type"), "image/webp");
       const bytes = Buffer.from(await res.arrayBuffer());
