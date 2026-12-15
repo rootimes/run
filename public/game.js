@@ -10,6 +10,22 @@ const width = 480;
 const pixelScale = canvas.width / width;
 ctx.scale(pixelScale, pixelScale);
 const ground = 111;
+const baseHeight = 120;
+let skyExtra = 0;
+let roadExtra = 0;
+
+// Resize the scenery, leaving world coordinates and collision distances unchanged.
+new ResizeObserver(([{ contentRect }]) => {
+  if (!contentRect.width || !contentRect.height) return;
+  const height = Math.max(baseHeight * pixelScale, Math.round(canvas.width * contentRect.height / contentRect.width));
+  if (height === canvas.height) return;
+  canvas.height = height;
+  ctx.scale(pixelScale, pixelScale);
+  const extra = height / pixelScale - baseHeight;
+  roadExtra = Math.round(extra * 0.2);
+  skyExtra = extra - roadExtra;
+  ctx.translate(0, skyExtra);
+}).observe(canvas);
 const playerX = 82;
 const vendingInterval = 1000;
 const gravity = 460;
@@ -1045,21 +1061,21 @@ function drawSchool(ctx) {
 }
 
 function background(ctx) {
-  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  const sky = ctx.createLinearGradient(0, -skyExtra, 0, ground);
   sky.addColorStop(0, "#33b7ff");
   sky.addColorStop(1, "#d5faff");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, 120);
+  ctx.fillRect(0, -skyExtra, width, baseHeight + skyExtra + roadExtra);
   for (let x = 20 - ((game.distance * 0.05) % 206); x < width; x += 206) {
-    ctx.drawImage(sprites.cloud, x, 24, 48, 16);
-    ctx.drawImage(sprites.cloud, x + 108, 8, 34, 11);
+    ctx.drawImage(sprites.cloud, x, 24 - skyExtra * 0.45, 48, 16);
+    ctx.drawImage(sprites.cloud, x + 108, 8 - skyExtra * 0.8, 34, 11);
   }
   for (let x = -((game.distance * 0.06) % 94); x < width; x += 94) {
     ctx.drawImage(sprites.tree, x, 61, 56, 53);
     ctx.drawImage(sprites.tree, x + 52, 76, 43, 41);
   }
   ctx.fillStyle = "#d3f7ff48";
-  ctx.fillRect(0, 0, width, ground);
+  ctx.fillRect(0, -skyExtra, width, ground + skyExtra);
   drawSchool(ctx);
   for (let x = -((game.distance * 0.09) % 58); x < width; x += 58) {
     ctx.drawImage(sprites.tree, x, 96, 35, 32);
@@ -1071,9 +1087,9 @@ function background(ctx) {
     ctx.drawImage(sprites.tree, x + 143, 85, 29, 27);
   }
   ctx.fillStyle = "#ffffff30";
-  ctx.fillRect(0, 0, width, ground);
+  ctx.fillRect(0, -skyExtra, width, ground + skyExtra);
   ctx.fillStyle = "#25366b";
-  ctx.fillRect(0, ground, width, 10);
+  ctx.fillRect(0, ground, width, 10 + roadExtra);
   for (let x = -(game.distance % 24); x < width; x += 24) {
     ctx.fillStyle = "#8496de";
     ctx.fillRect(x, ground + 1.5, 23, 8);
@@ -1081,6 +1097,11 @@ function background(ctx) {
     ctx.fillRect(x, ground + 1.5, 23, 2);
     ctx.fillStyle = "#586bb5";
     ctx.fillRect(x, ground + 7, 23, 2);
+    if (roadExtra > 1) {
+      ctx.fillStyle = "#44579b";
+      ctx.fillRect(x - 12, ground + 10, 23, roadExtra - 1);
+      ctx.fillRect(x + 12, ground + 10, 23, roadExtra - 1);
+    }
   }
 }
 
@@ -1231,7 +1252,7 @@ function drawScoreNotice(notice) {
   const age = game.elapsed - notice.start;
   ctx.save();
   const x = playerX + 47 + Math.floor(notice.lane / 3) * 49;
-  const y = 23 + (notice.lane % 3) * 32;
+  const y = 23 - skyExtra + (notice.lane % 3) * 32;
   ctx.translate(x, y - (reduceMotion ? 0 : age * 9));
   ctx.globalAlpha = Math.min(1, (1 - age) * 4);
   ctx.fillStyle = notice.text.startsWith("−")

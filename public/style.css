@@ -866,6 +866,8 @@ body:not([data-mode="menu"]) .machine {
   --safe-left: max(2.3%, env(safe-area-inset-left));
   --safe-right: max(2.3%, env(safe-area-inset-right));
   --short: 100dvh;
+  --hud-height: clamp(44px, 6.8cqw, 74px);
+  --controls-height: clamp(54px, 8cqw, 90px);
 }
 body:not([data-mode="menu"]) .masthead,
 .controls {
@@ -873,7 +875,7 @@ body:not([data-mode="menu"]) .masthead,
   gap: 1.6cqw;
 }
 body:not([data-mode="menu"]) .masthead {
-  height: clamp(44px, 6.8cqw, 74px);
+  height: var(--hud-height);
   background: #eef8ff;
 }
 body:not([data-mode="menu"]) #help-button {
@@ -929,12 +931,12 @@ body:not([data-mode="menu"]) #help-button {
 .field {
   height: min(
     25cqw,
-    calc(var(--short) - clamp(44px, 6.8cqw, 74px) - clamp(54px, 8cqw, 90px) - 8px)
+    calc(var(--short) - var(--hud-height) - var(--controls-height) - 8px)
   );
 }
 
 .controls {
-  height: clamp(54px, 8cqw, 90px);
+  height: var(--controls-height);
   background: #eaf3ff;
 }
 
@@ -946,7 +948,7 @@ body:not([data-mode="menu"]) #help-button {
 @media (orientation: portrait) {
   body:not([data-mode="menu"]) .machine {
     position: absolute;
-    top: 50%;
+    top: 50dvh;
     left: 50%;
     width: 100dvh;
     transform: translate(-50%, -50%) rotate(90deg);
@@ -1027,6 +1029,22 @@ body:not([data-mode="menu"]) #help-button {
 .controls button:active {
   transform: translateY(2px);
   filter: brightness(0.94);
+}
+
+/* Phones use the same landscape stage in both orientations. */
+@media (max-height: 600px), (orientation: portrait) and (max-width: 600px), (pointer: coarse) {
+  body:not([data-mode="menu"]) .machine {
+    --hud-height: 48px;
+    --controls-height: 64px;
+  }
+  body:not([data-mode="menu"]) .field {
+    height: calc(var(--short) - var(--hud-height) - var(--controls-height));
+  }
+  .controls button {
+    width: 56px;
+    height: 56px;
+    font-size: 26px;
+  }
 }
 
 /* Let the ranking panel use the full stage, including the control rows. */
