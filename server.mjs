@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -75,7 +76,14 @@ function profileField(value, maxLength) {
   return text;
 }
 
-export function createGameServer(dbFile, clock = Date.now) {
+function clientIp(req, trustProxy) {
+  const peer = req.socket.remoteAddress;
+  const ip = req.headers["x-real-ip"];
+  if (trustProxy && peer === "127.0.0.1" && typeof ip === "string" && isIP(ip)) return ip;
+  return peer;
+}
+
+export function createGameServer(dbFile, clock = Date.now, { trustProxy = false } = {}) {
   const db = new DatabaseSync(dbFile);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -166,7 +174,7 @@ export function createGameServer(dbFile, clock = Date.now) {
         cleanedWindow = window;
       }
       // A generous network limit also covers clients that repeatedly discard their cookie.
-      limit(req.socket.remoteAddress, "network", 360, received, res);
+      limit(clientIp(req, trustProxy), "network", 360, received, res);
       const body = await readJson(req);
       const now = Math.floor(clock() / 1000);
       let owner = /(?:^|;\s*)runner_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
@@ -217,7 +225,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const dbFile = resolve(process.env.RUNNER_DB || dbFiles.find(existsSync) || dbFiles[0]);
   mkdirSync(dirname(dbFile), { recursive: true });
   const host = process.env.HOST || "127.0.0.1";
-  const server = createGameServer(dbFile);
+  const server = createGameServer(dbFile, Date.now, { trustProxy: process.env.TRUST_PROXY === "1" });
   server.listen(Number(process.env.PORT || 8000), host, () => {
     console.log("Game: http://" + host + ":" + server.address().port);
   });

@@ -7,18 +7,18 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createGameServer } from "./server.mjs";
 
-async function openBoard(t, dbFile = ":memory:") {
+async function openBoard(t, dbFile = ":memory:", options) {
   let time = Date.UTC(2026, 0, 1);
-  const server = createGameServer(dbFile, () => time);
+  const server = createGameServer(dbFile, () => time, options);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = "http://127.0.0.1:" + server.address().port;
   const close = () => new Promise(resolve => server.close(resolve));
   t.after(() => server.listening && close());
-  async function post(path, data, cookie) {
+  async function post(path, data, cookie, headers) {
     return fetch(base + path, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(cookie && { cookie }) },
+      headers: { "Content-Type": "application/json", ...(cookie && { cookie }), ...headers },
       body: JSON.stringify(data),
     });
   }
@@ -130,14 +130,30 @@ test("start and finish quotas are separate, retries remain safe, the next minute
   await board.start("玩家", first.cookie);
 });
 
-test("the network quota covers attempts without a session and clears after the window", async t => {
-  const board = await openBoard(t);
+async function fillNetworkQuota(board) {
   for (let group = 0; group < 12; group++) {
     const attempts = await Promise.all(Array.from({ length: 30 }, () => board.post("/scores", {})));
     assert.ok(attempts.every(r => r.status === 400));
   }
+}
+
+test("the network quota covers attempts without a session and clears after the window", async t => {
+  const board = await openBoard(t);
+  await fillNetworkQuota(board);
   assert.equal((await board.post("/runs", { name: "新名字", room: "701" })).status, 429);
+  const direct = await board.post("/scores", {}, undefined, { "X-Real-IP": "192.0.2.1" });
+  assert.equal(direct.status, 429);
   assert.deepEqual(await board.ranks(), []);
   board.advance(60);
   await board.start("正常玩家");
+});
+
+test("Trusted proxy mode separates IP quotas and ignores invalid or chained addresses", async t => {
+  const board = await openBoard(t, ":memory:", { trustProxy: true });
+  await fillNetworkQuota(board);
+  const attempt = ip => board.post("/runs", { name: "玩家", room: "701" }, undefined, { "X-Real-IP": ip });
+  assert.equal((await attempt("invalid")).status, 429);
+  assert.equal((await attempt("192.0.2.1, 192.0.2.2")).status, 429);
+  assert.equal((await attempt("192.0.2.1")).status, 201);
+  assert.equal((await attempt("2001:db8::1")).status, 201);
 });
