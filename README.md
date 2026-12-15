@@ -12,7 +12,7 @@
 
 1. 將網域的 DNS A 記錄指向主機的固定 IPv4。開放 TCP 80、443，SSH 22 限管理用 IP。Node.js 只監聽 `127.0.0.1:8000`，不用對外開放。
 2. 在主機上安裝系統層級的 [Node.js 24 LTS](https://nodejs.org/en/download)，確認 `/usr/bin/node` 或 `/usr/local/bin/node` 可用。將 `server.mjs`、`public/`、`deploy/` 上傳到同一個目錄。
-3. 在該目錄執行以下指令，先將 `run.example.com` 改為實際網域。以下以 Ubuntu 24.04 首次安裝為例。
+3. `deploy/` 內的 `.example` 檔案是部署範本。以下指令會在 Ubuntu 24.04 上以正式檔名安裝設定。首次安裝前，請將 `run.example.com` 改為實際網域。
 
 ```sh
 DOMAIN=run.example.com
@@ -21,12 +21,12 @@ sudo apt install caddy
 sudo install -d /opt/yu-tong-runner
 sudo install -m 644 server.mjs /opt/yu-tong-runner/
 sudo cp -R public /opt/yu-tong-runner/
-sudo install -m 644 deploy/yu-tong-runner.service /etc/systemd/system/
+sudo install -m 644 deploy/yu-tong-runner.service.example /etc/systemd/system/yu-tong-runner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now yu-tong-runner
 curl -fsS http://127.0.0.1:8000/rank
 
-sed "s/run.example.com/$DOMAIN/g" deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+sed "s/run.example.com/$DOMAIN/g" deploy/Caddyfile.example | sudo tee /etc/caddy/Caddyfile >/dev/null
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
