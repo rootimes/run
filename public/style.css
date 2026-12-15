@@ -795,6 +795,15 @@ body[data-mode="menu"] {
     0 0 0 0.8cqw white;
   touch-action: manipulation;
 }
+#start:disabled,
+#start[data-failed] {
+  font-size: 5cqw;
+  opacity: 1;
+}
+#start:disabled {
+  cursor: progress;
+  background: linear-gradient(90deg, #ffde38 var(--loaded, 0%), #fff6bf var(--loaded, 0%));
+}
 #invite {
   left: 85%;
   top: 92.75%;

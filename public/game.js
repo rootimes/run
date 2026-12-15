@@ -322,6 +322,8 @@ function show(next, focus = true) {
 }
 
 function askPlayer() {
+  if ($("start").disabled) return;
+  if ($("start").dataset.failed) return location.reload();
   $("player-name").value = records.name;
   $("player-class").value = records.room;
   $("player-note").hidden = storageAvailable;
@@ -1527,15 +1529,26 @@ function frame(now) {
 
 updateHud();
 show("menu", false);
-function initializeGameArt() {
-  const assets = [art, $("runner"), $("rush"), $("slide")];
-  if (assets.some((image) => !image.naturalWidth)) {
-    $("start").disabled = true;
-    $("start").textContent = "圖片載入失敗，請重新整理";
-    return;
+async function initializeGameArt() {
+  const start = $("start");
+  const images = [$("cover-image"), art, $("runner"), $("rush"), $("slide")];
+  let ready = 0;
+  try {
+    await Promise.all(images.map(async image => {
+      await image.decode();
+      if (start.dataset.failed) return;
+      const percent = Math.round(++ready / images.length * 100);
+      start.style.setProperty("--loaded", percent + "%");
+      start.textContent = "載入中 " + percent + "%";
+    }));
+    prepareArt();
+    start.textContent = "開始遊戲";
+  } catch (error) {
+    console.error("Game art failed to load", error);
+    start.dataset.failed = "true";
+    start.textContent = "載入失敗，重試";
   }
-  prepareArt();
+  start.disabled = false;
 }
 
-if (document.readyState === "complete") initializeGameArt();
-else window.addEventListener("load", initializeGameArt, { once: true });
+initializeGameArt();

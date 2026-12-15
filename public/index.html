@@ -17,7 +17,7 @@
     <main class="machine">
       <div class="cover">
         <span class="candidate" role="img" aria-label="二號">2</span>
-        <img src="assets/cover.png" alt="yu-tong runner｜龍岡國中 115 學年度 · 進擊葉雨彤" draggable="false" />
+        <img id="cover-image" fetchpriority="high" src="assets/cover.png" alt="yu-tong runner｜龍岡國中 115 學年度 · 進擊葉雨彤" draggable="false" />
         <svg class="school-ribbon" viewBox="0 0 540 720" aria-hidden="true">
           <path
             fill="#ffdb34"
@@ -33,7 +33,7 @@
           </text>
         </svg>
         <span class="school-sign" aria-hidden="true">龍岡國中</span>
-        <button id="start" type="button">開始遊戲</button>
+        <button id="start" type="button" disabled aria-live="polite">載入中 0%</button>
         <button id="invite" type="button" aria-label="找朋友一起玩" title="找朋友一起玩" aria-haspopup="dialog" aria-controls="share-dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
             <path d="M6 12 18 5M6 12l12 7" fill="none" stroke="currentColor" stroke-width="2.5"/>
