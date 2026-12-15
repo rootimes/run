@@ -107,6 +107,7 @@ function persist() {
 const music = $("music");
 const musicToggle = $("music-toggle");
 music.volume = 0.55;
+music.preservesPitch = true;
 let musicReady = false;
 let currentTrack = "";
 
@@ -119,14 +120,11 @@ function syncMusic() {
     return;
   }
 
-  let track = "happy-adventure";
-  if (mode === "running") track = game.fever > 0 ? "rhythm-factory" : "flowerbed-fields";
+  const track = mode === "running" ? "flowerbed-fields" : "happy-adventure";
   if (currentTrack !== track) {
-    if (currentTrack === "flowerbed-fields") game.musicPosition = music.currentTime;
     currentTrack = track;
     music.src = "assets/music/" + track + ".mp3";
-    if (track === "flowerbed-fields") music.currentTime = game.musicPosition;
-    if (track === "rhythm-factory") music.currentTime = 8 - game.fever;
+    music.playbackRate = 1;
   }
   if (music.paused) {
     music.play().catch(error => {
@@ -163,7 +161,6 @@ function newRun() {
     hp: 3,
     armor: false,
     fever: 0,
-    musicPosition: 0,
     guard: 0,
     lift: 0,
     verticalSpeed: 0,
@@ -739,7 +736,6 @@ function collide(item, x, y) {
       break;
     case "headphones":
       game.fever = 8;
-      syncMusic();
       feedback("FEVER！速度加倍");
       break;
     case "uniform":
@@ -791,7 +787,6 @@ function step(dt) {
   if (game.fever > 0) {
     game.fever = Math.max(0, game.fever - dt);
     if (game.fever === 0) {
-      syncMusic();
       game.headphonesDue = game.elapsed + 0.48;
       game.guard = Math.max(game.guard, 0.85);
       feedback("FEVER 結束，短暫保護中");
@@ -1289,6 +1284,16 @@ function render() {
 }
 
 // Frame loop and asset loading
+function updateMusicTempo(dt) {
+  if (music.paused || currentTrack !== "flowerbed-fields") return;
+  const target = game.fever > 0 ? 1.12 : 1;
+  const rate = music.playbackRate;
+  if (rate === target) return;
+  // Ease into and out of FEVER over 0.4 seconds without seeking or reloading.
+  const change = dt * 0.3;
+  music.playbackRate = rate < target ? Math.min(target, rate + change) : Math.max(target, rate - change);
+}
+
 let previousFrame;
 let accumulator = 0;
 function frame(now) {
@@ -1300,6 +1305,7 @@ function frame(now) {
       step(fixedStep);
       accumulator -= fixedStep;
     }
+    updateMusicTempo(dt);
     updateHud();
   } else {
     accumulator = 0;

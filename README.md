@@ -51,5 +51,4 @@ systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runn
 以下曲目皆以 [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hant) 釋出，遊戲使用的 MP3 存在 `public/assets/music/`，已調整音量及剪輯長度。
 
 - 首頁、結算與排行榜共用 TinyWorlds 的 [Happy Adventure](https://opengameart.org/content/happy-adventure-loop)。
-- 跑酷時循環播放 Zane Little Music 的 [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop)。
-- 耳機加速時播放 Zane Little Music 的 [Rhythm Factory](https://opengameart.org/content/rhythm-factory) 片段，從原曲約第 40 秒開始，長度 8 秒。
+- 跑酷時循環播放 Zane Little Music 的 [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop)。戴上耳機進入 FEVER 時，原曲逐漸加快 12%，結束後平滑恢復原速。

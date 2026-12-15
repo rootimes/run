@@ -35,7 +35,7 @@ async function openBoard(t, dbFile = ":memory:", options) {
   };
 }
 
-test("music supports seeking to the previous position after FEVER", async t => {
+test("music supports byte ranges for browser playback", async t => {
   const { base } = await openBoard(t);
   const url = base + "/assets/music/flowerbed-fields.mp3";
   const full = await fetch(url);

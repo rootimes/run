@@ -15,7 +15,6 @@ const assets = new Map([
   ["/assets/art.js", "text/javascript"],
   ["/assets/music/happy-adventure.mp3", "audio/mpeg"],
   ["/assets/music/flowerbed-fields.mp3", "audio/mpeg"],
-  ["/assets/music/rhythm-factory.mp3", "audio/mpeg"],
   ...["cover", "runner", "rush", "slide"].map(name => ["/assets/" + name + ".png", "image/png"]),
 ]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
