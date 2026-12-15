@@ -40,8 +40,13 @@ const sharedRank = document.documentElement.dataset.rank === "shared";
 if (sharedRank) $("ranks-label").textContent = "共用排行榜";
 
 const maxSpeed = 214;
+const pointsPerLevel = 5000;
+const pointsPerSpeedUp = 10000;
+const wallTravel = 28;
+const slideHeight = 30;
+const movingWallGapSeconds = 1.15;
 const rankLimit = 10;
-const speedAt = (seconds) => Math.min(maxSpeed, 115 + seconds * 1.18);
+const speedAt = (seconds) => Math.min(maxSpeed, 115 + seconds * 1.42);
 function topScores(entries) {
   const best = new Map();
   for (const entry of entries) {
@@ -182,7 +187,11 @@ function newRun() {
     verticalSpeed: 0,
     jumpBuffer: 0,
     nextBrick: 340,
-    nextChallenge: 90,
+    lastWallEnd: -Infinity,
+    level: 0,
+    speedBoost: 0,
+    movingWallDue: false,
+    nextChallenge: 75,
     pattern: 0,
     nextItem: 344,
     itemIndex: 0,
@@ -581,7 +590,9 @@ function addHeadphones(x) {
 
 function spawn() {
   const edge = game.distance + width + 12;
-  const difficulty = Math.min(1, game.elapsed / 95);
+  const difficulty = Math.min(1, game.elapsed / 80);
+  // Each milestone increases pressure, with smaller steps near the jump timing limit.
+  const pressure = game.level / (game.level + 2);
   while (game.nextVending <= edge) {
     game.objects.push({ type: "vending", x: game.nextVending, y: ground - 39, w: 22, h: 39 });
     game.nextVending += vendingInterval;
@@ -593,9 +604,9 @@ function spawn() {
       game.nextBrick += 116 - offset;
       continue;
     }
-    if (game.elapsed >= game.nextChallenge) {
-      const paired = game.elapsed >= 120;
-      const finalStage = game.elapsed >= 180;
+    if (!game.movingWallDue && game.elapsed >= game.nextChallenge) {
+      const finalStage = game.level > 0 || game.elapsed >= 165;
+      const paired = finalStage || game.elapsed >= 105;
       const topSpeed = maxSpeed * pace;
       // Alternate double jumps with a slide on either side of a high jump.
       const combo = finalStage ? game.pattern % 3 : 0;
@@ -605,7 +616,8 @@ function spawn() {
         game.nextBrick += 116 - secondOffset;
         continue;
       }
-      const addWall = (w, h, hanging = false) =>
+      const addWall = (w, h, hanging = false) => {
+        game.lastWallEnd = game.nextBrick + w;
         game.objects.push({
           type: "brick",
           x: game.nextBrick,
@@ -615,6 +627,7 @@ function spawn() {
           hanging,
           challenge: true,
         });
+      };
       if (combo === 1) addWall(36, 20, true);
       else addWall(finalStage ? 42 : paired ? 38 : 34, finalStage ? 51 : paired ? 49 : 46);
       if (paired) {
@@ -625,13 +638,27 @@ function spawn() {
       }
       if (finalStage) game.pattern++;
       game.nextBrick += topSpeed * 1.32;
-      game.nextChallenge = game.elapsed + (finalStage ? 6 : 8);
+      game.nextChallenge = game.elapsed + (finalStage ? 6 - pressure * 3 : 8);
       continue;
     }
-    const levels = game.elapsed < 14 ? [16] : game.elapsed < 40 ? [16, 27] : [16, 27, 40];
-    const hanging = game.elapsed > 9 && Math.random() < 0.22;
-    const h = hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
-    const w = h === 40 ? 24 : range(19, 30);
+    const levels = game.elapsed < 12 ? [16] : game.elapsed < 34 ? [16, 27] : [16, 27, 40];
+    const hanging = !game.movingWallDue && game.elapsed > 9 && Math.random() < 0.25;
+    const moving = game.movingWallDue || (!hanging && game.level > 0 && Math.random() < 0.12 + pressure * 0.4);
+    // Introduce horizontal walls at 10,000, then choose one axis per moving wall.
+    const horizontal = moving && game.level >= 2 &&
+      ((game.level === 2 && game.movingWallDue) || Math.random() < 0.5);
+    game.movingWallDue = false;
+    const h = moving ? 16 : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
+    const w = moving || h === 40 ? 24 : range(19, 30);
+    const travel = horizontal ? wallTravel : 0;
+    const arrivalSpeed = speedAt(game.elapsed + 4);
+    const gap = movingWallGapSeconds * arrivalSpeed * pace * (1 + game.speedBoost);
+    if (moving) {
+      // Reserve the whole horizontal swing, including when both walls move.
+      game.nextBrick = Math.max(game.nextBrick, game.lastWallEnd + gap + travel);
+      const shiftedOffset = vendingOffset(game.nextBrick);
+      if (Math.abs(shiftedOffset) < 115 + travel) game.nextBrick += 116 + travel - shiftedOffset;
+    }
     game.objects.push({
       type: "brick",
       x: game.nextBrick,
@@ -639,10 +666,12 @@ function spawn() {
       w,
       h,
       hanging,
+      liftRate: moving && !horizontal ? 3 + pressure * 3 : 0,
+      travel,
     });
-    // Space bricks far enough apart for a separate jump at the expected arrival speed.
-    const arrivalSpeed = speedAt(game.elapsed + 4);
-    game.nextBrick += arrivalSpeed * (range(1.76, 1.98) - difficulty * 0.44);
+    game.lastWallEnd = game.nextBrick + w + travel;
+    const spacing = range(1.76, 1.98) - difficulty * 0.5 - pressure * 0.14;
+    game.nextBrick = moving ? game.lastWallEnd + gap : game.nextBrick + arrivalSpeed * spacing;
   }
   if (game.headphonesDue !== null && game.elapsed >= game.headphonesDue) {
     addHeadphones(game.distance + width - 2);
@@ -663,17 +692,21 @@ function spawn() {
     const y = air ? ground - range(73, 89) : ground - size;
     const conflicts = game.objects.find(
       (item) =>
-        item.type === "brick" && game.nextItem + 38 > item.x && game.nextItem < item.x + item.w + 8,
+        item.type === "brick" &&
+        game.nextItem + 38 > item.x - (item.travel || 0) &&
+        game.nextItem < item.x + item.w + 8 + (item.travel || 0),
     );
-    if (conflicts && (!air || conflicts.hanging)) game.nextItem = conflicts.x + conflicts.w + 12;
+    if (conflicts && (!air || conflicts.hanging)) {
+      game.nextItem = conflicts.x + conflicts.w + (conflicts.travel || 0) + 12;
+    }
     if (
       type === "black" &&
       game.objects.some(
         (item) =>
           item.type === "brick" &&
           !item.hanging &&
-          game.nextItem > item.x - 85 &&
-          game.nextItem < item.x + item.w + 65,
+          game.nextItem > item.x - 85 - (item.travel || 0) &&
+          game.nextItem < item.x + item.w + 65 + (item.travel || 0),
       )
     )
       type = "white";
@@ -765,7 +798,22 @@ function collide(item, x, y) {
   }
 }
 
+function itemX(item) {
+  const x = item.x - game.distance;
+  if (!item.travel) return x;
+  // Narrow the swing near the runner to preserve landing space between walls.
+  const approach = Math.max(0, Math.min(1, (x - playerX - 40) / 100));
+  const amplitude = 8 + (item.travel - 8) * approach;
+  return x + amplitude * Math.sin(game.elapsed * 10 + item.x * 0.04);
+}
+
 function itemY(item) {
+  if (item.liftRate) {
+    if (item.passY !== undefined) return item.passY;
+    // Leave room above the full running sprite, including its stride.
+    const wave = Math.sin(game.elapsed * item.liftRate + item.x * 0.08);
+    return item.y - Math.min(56, 36 * (1 + wave));
+  }
   if (item.type === "headphones") {
     return item.y + Math.sin(game.elapsed * pace * 3.4 + item.x * 0.08) * 11;
   }
@@ -809,8 +857,11 @@ function step(dt) {
     }
   }
   const speed = speedAt(game.elapsed) * (game.fever > 0 ? 2 : 1);
-  // Speed up movement without shortening timed abilities or changing jump range.
-  const motionDt = dt * pace;
+  // Ramp up over several strides. Keep jump range and timed abilities unchanged.
+  const speedTier = Math.floor(game.level * pointsPerLevel / pointsPerSpeedUp);
+  const targetBoost = 0.25 * speedTier / (speedTier + 4);
+  game.speedBoost = Math.min(targetBoost, game.speedBoost + dt * 0.04);
+  const motionDt = dt * pace * (1 + game.speedBoost);
   game.distance += speed * motionDt;
   if (!heldDown) game.slideTime = 0;
   if (crouching()) {
@@ -837,15 +888,16 @@ function step(dt) {
   }
   spawn();
   const feet = ground - game.lift;
+  const head = feet - (crouching() ? slideHeight : 39);
   for (const item of game.objects) {
-    const x = item.x - game.distance;
+    const x = itemX(item);
     const y = itemY(item);
-    if (
-      x < playerX + 9 &&
-      x + item.w > playerX - 7 &&
-      y < feet - 1 &&
-      y + item.h > feet - (crouching() ? 30 : 39)
-    ) {
+    if (x >= playerX + 9 || x + item.w <= playerX - 7) continue;
+    if (item.liftRate && (y + item.h <= head || y >= feet - 1)) {
+      // Keep a clear path while running underneath or jumping over the wall.
+      item.passY = y;
+    }
+    if (y < feet - 1 && y + item.h > head) {
       collide(item, x + item.w / 2, y + item.h / 2);
       if (game.hp === 0) {
         endRun();
@@ -853,7 +905,18 @@ function step(dt) {
       }
     }
   }
-  game.objects = game.objects.filter((item) => !item.used && item.x + item.w >= game.distance);
+  // Keep the harder patterns for this run even if a black bubble costs points.
+  const nextLevelScore = (game.level + 1) * pointsPerLevel;
+  if (score() >= nextLevelScore && game.hp > 0) {
+    game.level++;
+    game.movingWallDue = true;
+    let tip = "難度提升";
+    if (game.level === 1) tip = "升降牆抬高時可以直接跑過";
+    else if (game.level === 2) tip = "跑速提升，注意左右移動的牆";
+    else if (nextLevelScore % pointsPerSpeedUp === 0) tip = "難度與跑速提升";
+    feedback(format(nextLevelScore) + " 分！" + tip);
+  }
+  game.objects = game.objects.filter((item) => !item.used && itemX(item) + item.w >= 0);
   game.sparks = moveParticles(game.sparks, dt);
 }
 
@@ -1285,7 +1348,7 @@ function render() {
   if (mode === "running") updateColor();
   background(ctx);
   for (const item of game.objects) {
-    const x = item.x - game.distance;
+    const x = itemX(item);
     const y = itemY(item);
     if (item.type === "brick") {
       const name = item.h < 23 ? "low" : item.h < 35 ? "medium" : "high";
