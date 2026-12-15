@@ -188,8 +188,10 @@ function playCombo() {
 function syncMusic() {
   const enabled = !records.musicMuted;
   if (records.musicMuted || document.hidden || mode !== "running") stopCombo();
-  musicToggle.setAttribute("aria-pressed", String(enabled));
-  musicToggle.title = enabled ? "關閉音樂和音效" : "開啟音樂和音效";
+  const active = enabled && !waitingForGesture;
+  musicToggle.setAttribute("aria-pressed", String(active));
+  musicToggle.toggleAttribute("data-waiting", waitingForGesture);
+  musicToggle.title = waitingForGesture ? "點一下播放音樂" : active ? "關閉音樂和音效" : "開啟音樂和音效";
   if (!enabled || waitingForGesture || document.hidden || mode === "paused") {
     music.pause();
     return;
@@ -203,9 +205,10 @@ function syncMusic() {
   }
   if (music.paused) {
     music.play().catch(error => {
-      if (error.name === "AbortError" || currentTrack !== track) return;
+      if (error.name === "AbortError" || currentTrack !== track || records.musicMuted) return;
       // Autoplay restrictions don't change the player's sound preference.
       waitingForGesture = true;
+      syncMusic();
     });
   }
 }
@@ -213,16 +216,16 @@ function syncMusic() {
 function enableMusic(event) {
   if (musicToggle.contains(event.target)) return;
   enableEffects();
-  if (!waitingForGesture) return;
+  if (!waitingForGesture && !music.paused) return;
   waitingForGesture = false;
   syncMusic();
 }
 
-document.addEventListener("pointerup", enableEffects);
+document.addEventListener("pointerup", enableMusic, { capture: true });
 document.addEventListener("click", enableMusic, { capture: true });
 document.addEventListener("keydown", enableMusic, { capture: true });
 musicToggle.addEventListener("click", () => {
-  records.musicMuted = !records.musicMuted;
+  records.musicMuted = !waitingForGesture && !records.musicMuted;
   waitingForGesture = false;
   enableEffects();
   persist();

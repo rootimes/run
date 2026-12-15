@@ -332,7 +332,27 @@ tr.new-entry {
   font-family: "Segoe UI Symbol", sans-serif;
   line-height: 1;
 }
-#music-toggle[aria-pressed="false"]::after {
+#music-toggle[data-waiting]::after {
+  content: "";
+  position: absolute;
+  bottom: -0.12em;
+  right: -0.18em;
+  width: 0.78em;
+  height: 0.78em;
+  border-radius: 50%;
+  background: #1454bc;
+  border: 0.07em solid white;
+}
+#music-toggle[data-waiting]::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  bottom: 0.13em;
+  right: 0.07em;
+  border-left: 0.34em solid white;
+  border-block: 0.21em solid transparent;
+}
+#music-toggle[aria-pressed="false"]:not([data-waiting])::after {
   content: "";
   position: absolute;
   width: 80%;
