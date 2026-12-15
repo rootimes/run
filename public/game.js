@@ -19,7 +19,7 @@ const pace = 1.2;
 
 const paper = "#ffffff";
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const storageKey = "longgang-pixel-runner-v1";
+const storageKey = "yu-tong-runner-v1";
 
 const maxSpeed = 214;
 const leaderboardSize = 10;
@@ -29,7 +29,9 @@ const topScores = (entries) => entries.sort((a, b) => b.score - a.score).slice(0
 // Local player profile and rankings
 function readLocal() {
   try {
-    const stored = JSON.parse(localStorage.getItem(storageKey));
+    const stored = JSON.parse(
+      localStorage.getItem(storageKey) ?? localStorage.getItem("longgang-pixel-runner-v1"),
+    );
     const ranks = Array.isArray(stored?.ranks)
       ? stored.ranks.filter(
           (entry) =>
@@ -245,7 +247,7 @@ function showRanks(entry = mode === "result" ? game.entry : null) {
         format(score()) +
         " 分" +
         (place ? "，在這台裝置上排名第 " + place + "！" : "！");
-  $("share-ranks").dataset.message = "《二號・進擊葉雨彤》" + result + "一起來挑戰校園跑酷吧！";
+  $("share-ranks").dataset.message = "《" + document.title + "》" + result + "一起來挑戰校園跑酷吧！";
   $("ranks-note").hidden = storageAvailable;
   $("ranks-note").textContent = storageAvailable ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。";
   $("rank-retry").hidden = mode !== "result";
