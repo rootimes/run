@@ -1195,7 +1195,7 @@ function drawSchool(ctx) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#212240";
-  ctx.fillText("龍崗國中", 240, 72);
+  ctx.fillText("龍岡國中", 240, 72);
   ctx.restore();
 }
 
