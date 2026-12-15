@@ -6,12 +6,41 @@
 
 遊戲的對局與限流紀錄共用 `data/yu-tong-runner.sqlite`。若此檔案尚未建立，服務會依序尋找並沿用舊版的 `longgang-runner.sqlite`、`rank.sqlite` 或 `leaderboard.sqlite`。可用 `RUNNER_DB` 指定其他資料庫路徑。部署時請使用持久化磁碟。
 
+## 在 Ubuntu 上用 Caddy 部署
+
+一台 AWS Lightsail 或 EC2 即可。Caddy 提供圖片、音樂、JavaScript 和 CSS，並將首頁、`/runs`、`/scores`、`/rank` 轉給 Node.js。首頁經過 Node.js 才會啟用共用排行榜。
+
+1. 將網域的 DNS A 記錄指向主機的固定 IPv4。開放 TCP 80、443，SSH 22 限管理用 IP。Node.js 只監聽 `127.0.0.1:8000`，不用對外開放。
+2. 在主機上安裝系統層級的 [Node.js 24 LTS](https://nodejs.org/en/download)，確認 `/usr/bin/node` 或 `/usr/local/bin/node` 可用。將 `server.mjs`、`public/`、`deploy/` 上傳到同一個目錄。
+3. 在該目錄執行以下指令，先將 `run.example.com` 改為實際網域。以下以 Ubuntu 24.04 首次安裝為例。
+
+```sh
+DOMAIN=run.example.com
+sudo apt update
+sudo apt install caddy
+sudo install -d /opt/yu-tong-runner
+sudo install -m 644 server.mjs /opt/yu-tong-runner/
+sudo cp -R public /opt/yu-tong-runner/
+sudo install -m 644 deploy/yu-tong-runner.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now yu-tong-runner
+curl -fsS http://127.0.0.1:8000/rank
+
+sed "s/run.example.com/$DOMAIN/g" deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
+以上指令會取代預設 Caddyfile。若主機已有其他網站，請將本站設定加入現有檔案。DNS 生效後，[Caddy 會自動申請及續期 HTTPS 憑證](https://caddyserver.com/docs/automatic-https)，並將 HTTP 轉向 HTTPS。簽發完成後，執行 `curl -fsS "https://$DOMAIN/rank"` 確認排行榜回傳 JSON。
+
+systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runner/yu-tong-runner.sqlite`。更新遊戲時重新複製程式和素材，執行 `sudo systemctl restart yu-tong-runner`。
+
 ## 排行榜規則
 
 - `POST /runs` 建立局號，將姓名與班級綁定本局及瀏覽器工作階段。未結算的局號有效 24 小時。
 - `POST /scores` 使用原工作階段送出局號和分數。同一局重送相同分數會收到原結果，改分則會收到 HTTP 409。
 - `GET /rank` 傳回前 10 名。同班同名只列個人最高分。姓名與班級由玩家自行填寫，分數由遊戲前端提供。
-- 每個工作階段每個曆分鐘可開局 8 次、結算 8 局。後端另對每個來源 IP 每分鐘最多接受 360 次開局與送分請求，超額時回傳 HTTP 429，並透過 `Retry-After` 告知等待秒數。透過反向代理部署時，這個 IP 是直接連到後端的代理位址。
+- 每個工作階段每個曆分鐘可開局 8 次、結算 8 局。後端另對每個來源 IP 每分鐘最多接受 360 次開局與送分請求，超額時回傳 HTTP 429，並透過 `Retry-After` 告知等待秒數。
+- 預設依直接連線的 IP 計算。systemd 服務會設定 `TRUST_PROXY=1`，讓後端只接受來自 `127.0.0.1` 的代理所提供的 `X-Real-IP`。Caddy 會用連線來源 IP 覆寫此欄位。共用同一個對外 IP 的玩家仍會共用該 IP 的額度。
 
 執行 `npm test` 可檢查重送、限流與排行榜排序。
 

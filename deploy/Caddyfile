@@ -1,0 +1,21 @@
+run.example.com {
+	encode gzip
+
+	@static path /assets/* /game.js /style.css
+	handle @static {
+		root * /opt/yu-tong-runner/public
+		header /assets/* Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	# Node enables the shared leaderboard when serving the HTML.
+	handle {
+		request_body {
+			max_size 2048
+		}
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Real-IP {remote_host}
+			header_down Set-Cookie "$" "; Secure"
+		}
+	}
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=yu-tong runner
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=yu-tong-runner
+WorkingDirectory=/opt/yu-tong-runner
+Environment=HOST=127.0.0.1 PORT=8000 TRUST_PROXY=1
+Environment=RUNNER_DB=/var/lib/yu-tong-runner/yu-tong-runner.sqlite
+ExecStart=/usr/bin/env node --experimental-sqlite server.mjs
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
