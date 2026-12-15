@@ -78,6 +78,7 @@ function readLocal() {
       best: Number.isSafeInteger(stored?.best) && stored.best >= 0 ? stored.best : 0,
       name: typeof stored?.name === "string" ? stored.name.slice(0, 16) : "",
       room: typeof stored?.room === "string" ? stored.room.slice(0, 10) : "",
+      musicMuted: stored?.musicMuted === true,
       lastRun: stored?.lastRun ?? null,
       ranks: topScores(ranks),
     };
@@ -102,6 +103,55 @@ function persist() {
   }
 }
 
+// Reuse the same player across scenes so a single user gesture enables music on mobile.
+const music = $("music");
+const musicToggle = $("music-toggle");
+music.volume = 0.55;
+let musicReady = false;
+let currentTrack = "";
+
+function syncMusic() {
+  const enabled = musicReady && !records.musicMuted;
+  musicToggle.setAttribute("aria-pressed", String(enabled));
+  musicToggle.title = enabled ? "關閉背景音樂" : "開啟背景音樂";
+  if (!enabled || document.hidden || mode === "paused") {
+    music.pause();
+    return;
+  }
+
+  let track = "happy-adventure";
+  if (mode === "running") track = game.fever > 0 ? "rhythm-factory" : "flowerbed-fields";
+  if (currentTrack !== track) {
+    if (currentTrack === "flowerbed-fields") game.musicPosition = music.currentTime;
+    currentTrack = track;
+    music.src = "assets/music/" + track + ".mp3";
+    if (track === "flowerbed-fields") music.currentTime = game.musicPosition;
+    if (track === "rhythm-factory") music.currentTime = 8 - game.fever;
+  }
+  if (music.paused) {
+    music.play().catch(error => {
+      if (error.name === "AbortError" || currentTrack !== track) return;
+      musicReady = false;
+      syncMusic();
+    });
+  }
+}
+
+function enableMusic(event) {
+  if (musicReady || musicToggle.contains(event.target)) return;
+  musicReady = true;
+  syncMusic();
+}
+
+document.addEventListener("click", enableMusic, { capture: true });
+document.addEventListener("keydown", enableMusic, { capture: true });
+musicToggle.addEventListener("click", () => {
+  records.musicMuted = musicReady && !records.musicMuted;
+  musicReady = true;
+  persist();
+  syncMusic();
+});
+
 // Run state and score display
 function newRun() {
   return {
@@ -113,6 +163,7 @@ function newRun() {
     hp: 3,
     armor: false,
     fever: 0,
+    musicPosition: 0,
     guard: 0,
     lift: 0,
     verticalSpeed: 0,
@@ -157,6 +208,7 @@ function feedback(message) {
 // Screens and navigation
 function show(next, focus = true) {
   mode = next;
+  syncMusic();
   for (const panel of ["paused", "result", "ranking"]) $(panel).hidden = panel !== next;
   const fromCover = next === "ranking" && returnFromRanks === "menu";
   document.body.dataset.mode = fromCover ? "menu" : next;
@@ -479,6 +531,7 @@ window.addEventListener("keydown", (event) => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && mode === "running") pauseRun();
+  else syncMusic();
 });
 
 // Obstacle placement and pickup spacing
@@ -686,6 +739,7 @@ function collide(item, x, y) {
       break;
     case "headphones":
       game.fever = 8;
+      syncMusic();
       feedback("FEVER！速度加倍");
       break;
     case "uniform":
@@ -737,6 +791,7 @@ function step(dt) {
   if (game.fever > 0) {
     game.fever = Math.max(0, game.fever - dt);
     if (game.fever === 0) {
+      syncMusic();
       game.headphonesDue = game.elapsed + 0.48;
       game.guard = Math.max(game.guard, 0.85);
       feedback("FEVER 結束，短暫保護中");

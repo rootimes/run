@@ -14,3 +14,13 @@
 - 每個工作階段每個曆分鐘可開局 8 次、結算 8 局。後端另對每個來源 IP 每分鐘最多接受 360 次開局與送分請求，超額時回傳 HTTP 429，並透過 `Retry-After` 告知等待秒數。透過反向代理部署時，這個 IP 是直接連到後端的代理位址。
 
 執行 `npm test` 可檢查重送、限流與排行榜排序。
+
+## 背景音樂
+
+首次點擊或按鍵後開始播放。點選 ♫ 可切換音樂，瀏覽器會記住靜音設定。遊戲暫停或切到其他分頁時，配樂也會暫停。
+
+以下曲目皆以 [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hant) 釋出，遊戲使用的 MP3 存在 `public/assets/music/`，已調整音量及剪輯長度。
+
+- 首頁、結算與排行榜共用 TinyWorlds 的 [Happy Adventure](https://opengameart.org/content/happy-adventure-loop)。
+- 跑酷時循環播放 Zane Little Music 的 [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop)。
+- 耳機加速時播放 Zane Little Music 的 [Rhythm Factory](https://opengameart.org/content/rhythm-factory) 片段，從原曲約第 40 秒開始，長度 8 秒。

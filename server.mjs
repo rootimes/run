@@ -12,6 +12,9 @@ const assets = new Map([
   ["/style.css", "text/css"],
   ["/game.js", "text/javascript"],
   ["/assets/art.js", "text/javascript"],
+  ["/assets/music/happy-adventure.mp3", "audio/mpeg"],
+  ["/assets/music/flowerbed-fields.mp3", "audio/mpeg"],
+  ["/assets/music/rhythm-factory.mp3", "audio/mpeg"],
   ...["cover", "runner", "rush", "slide"].map(name => ["/assets/" + name + ".png", "image/png"]),
 ]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -27,6 +30,25 @@ class RequestError extends Error {
 function sendJson(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(body));
+}
+
+// Browsers request byte ranges when resuming a track after FEVER.
+function sendMusic(req, res, audio) {
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  if (!range || (!range[1] && !range[2])) return res.end(audio);
+
+  const size = audio.length;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start > end) {
+    res.writeHead(416, { "Content-Range": "bytes */" + size });
+    return res.end();
+  }
+  res.statusCode = 206;
+  res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+  res.end(audio.subarray(start, end + 1));
 }
 
 async function readJson(req) {
@@ -129,6 +151,7 @@ export function createGameServer(dbFile, clock = Date.now) {
           const content = await readFile(resolve(publicDir, path.slice(1)));
           const type = assets.get(path);
           res.setHeader("Content-Type", type);
+          if (type === "audio/mpeg") return sendMusic(req, res, content);
           return res.end(content);
         }
       }

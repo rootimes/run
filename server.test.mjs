@@ -28,12 +28,26 @@ async function openBoard(t, dbFile = ":memory:") {
     return { id: (await res.json()).id, cookie: res.headers.get("set-cookie").split(";")[0] };
   }
   return {
-    close, post, start,
+    base, close, post, start,
     score: (run, score) => post("/scores", { id: run.id, score }, run.cookie),
     ranks: () => fetch(base + "/rank").then(res => res.json()),
     advance: seconds => { time += seconds * 1000; },
   };
 }
+
+test("music supports seeking to the previous position after FEVER", async t => {
+  const { base } = await openBoard(t);
+  const url = base + "/assets/music/flowerbed-fields.mp3";
+  const full = await fetch(url);
+  assert.equal(full.headers.get("content-type"), "audio/mpeg");
+  const audio = Buffer.from(await full.arrayBuffer());
+  const seek = await fetch(url, { headers: { Range: "bytes=1024-2047" } });
+  assert.equal(seek.status, 206);
+  assert.equal(seek.headers.get("content-range"), `bytes 1024-2047/${audio.length}`);
+  assert.deepEqual(Buffer.from(await seek.arrayBuffer()), audio.subarray(1024, 2048));
+  const pastEnd = await fetch(url, { headers: { Range: `bytes=${audio.length}-` } });
+  assert.equal(pastEnd.status, 416);
+});
 
 async function checkTimeMigration(t, oldStart, oldEnd) {
   const dir = mkdtempSync(join(tmpdir(), "runner-migration-"));

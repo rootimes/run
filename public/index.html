@@ -45,6 +45,9 @@
         >
           ?
         </button>
+        <button id="music-toggle" type="button" aria-label="背景音樂" aria-pressed="false">
+          <span aria-hidden="true">♫</span>
+        </button>
         <div class="hud">
           <div class="life"><strong id="hearts" role="img"></strong></div>
           <div id="fever" hidden>FEVER <span id="fever-time"></span></div>
@@ -120,6 +123,7 @@
         </footer>
       </section>
     </main>
+    <audio id="music" preload="none" loop></audio>
     <dialog id="player-dialog" aria-labelledby="player-title">
       <form id="player-form" autocomplete="off">
         <h2 id="player-title">報到</h2>
