@@ -128,7 +128,7 @@ const music = $("music");
 const musicToggle = $("music-toggle");
 music.volume = 0.55;
 music.preservesPitch = true;
-let musicReady = false;
+let waitingForGesture = false;
 let currentTrack = "";
 const comboSound = { url: $("combo-sound").src };
 let effects;
@@ -186,11 +186,11 @@ function playCombo() {
 }
 
 function syncMusic() {
-  const enabled = musicReady && !records.musicMuted;
+  const enabled = !records.musicMuted;
   if (records.musicMuted || document.hidden || mode !== "running") stopCombo();
   musicToggle.setAttribute("aria-pressed", String(enabled));
   musicToggle.title = enabled ? "關閉音樂和音效" : "開啟音樂和音效";
-  if (!enabled || document.hidden || mode === "paused") {
+  if (!enabled || waitingForGesture || document.hidden || mode === "paused") {
     music.pause();
     return;
   }
@@ -204,8 +204,8 @@ function syncMusic() {
   if (music.paused) {
     music.play().catch(error => {
       if (error.name === "AbortError" || currentTrack !== track) return;
-      musicReady = false;
-      syncMusic();
+      // Autoplay restrictions don't change the player's sound preference.
+      waitingForGesture = true;
     });
   }
 }
@@ -213,8 +213,8 @@ function syncMusic() {
 function enableMusic(event) {
   if (musicToggle.contains(event.target)) return;
   enableEffects();
-  if (musicReady) return;
-  musicReady = true;
+  if (!waitingForGesture) return;
+  waitingForGesture = false;
   syncMusic();
 }
 
@@ -222,8 +222,8 @@ document.addEventListener("pointerup", enableEffects);
 document.addEventListener("click", enableMusic, { capture: true });
 document.addEventListener("keydown", enableMusic, { capture: true });
 musicToggle.addEventListener("click", () => {
-  records.musicMuted = musicReady && !records.musicMuted;
-  musicReady = true;
+  records.musicMuted = !records.musicMuted;
+  waitingForGesture = false;
   enableEffects();
   persist();
   syncMusic();
