@@ -24,7 +24,7 @@
   const { syncMusic, playCombo, updateMusicTempo } = Runner.audio({ $, state, storage });
   const { art, sprites, prepareArt } = Runner.sprites($);
   const { render, updateColor } = Runner.render({ $, state, stage, canvas, reduceMotion, sprites });
-  const { rankRequest, submitResult, closeRanks } = Runner.rank({
+  const { rankRequest, submitResult, closeRanks, trackOvertakes } = Runner.rank({
     $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, newRun, updateHud,
   });
   Runner.controls({ $, state, canvas, askPlayer, pauseRun, closeRanks, syncMusic, show, newRun, updateHud });
@@ -103,29 +103,35 @@
     }
     const name = $("player-name").value;
     const room = $("player-class").value;
-    let runId;
+    let run;
     if (sharedRank) {
       $("confirm-player").disabled = $("cancel-player").disabled = true;
       setNote("start-status", "正在建立這一局…");
       try {
-        runId = (await rankRequest("/runs", { name, room })).id;
+        run = await rankRequest("/runs", { name, room });
       } catch (error) {
         setNote("start-status", error.status ? error.message : "連線失敗，請再試一次。");
         return;
       } finally {
         $("confirm-player").disabled = $("cancel-player").disabled = false;
       }
+    } else {
+      const opponents = records.ranks
+        .filter(entry => entry.name !== name || entry.room !== room)
+        .map(entry => entry.score).reverse();
+      run = { opponents };
     }
     records.name = name;
     records.room = room;
     persist();
     $("player-dialog").close();
-    startRun(runId);
+    startRun(run);
   });
 
-  function startRun(runId) {
+  function startRun({ id, opponents = [] }) {
     state.game = newRun();
-    state.game.runId = runId;
+    state.game.runId = id;
+    state.game.updateOvertakes = trackOvertakes(opponents);
     state.confetti = [];
     updateHud();
     feedback("所有牆都能跳過，懸空牆也能蹲著過");
@@ -187,6 +193,7 @@
         playCombo();
       }
       updateMusicTempo(dt);
+      if (state.mode === "running") state.game.updateOvertakes(state.game.score(), state.game.elapsed);
       updateHud();
     } else {
       accumulator = 0;

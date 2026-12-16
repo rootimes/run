@@ -870,6 +870,31 @@ body[data-mode="menu"] {
   position: relative;
   isolation: isolate;
 }
+#overtake {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 0.28em 0.85em;
+  border: 2px solid white;
+  border-radius: 2em;
+  box-shadow: 0 2px #17366c;
+  background: #123875;
+  color: #ffed87;
+  font-size: clamp(12px, 1.9cqw, 22px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+#overtake.top-ten {
+  color: #152854;
+  background: #ffdf57;
+  border-color: #152854;
+  box-shadow: 0 2px #152854, inset 0 2px #fff5bc;
+}
+body:not([data-mode="running"]) #overtake {
+  display: none;
+}
 
 body:not([data-mode="menu"]) {
   background: white;

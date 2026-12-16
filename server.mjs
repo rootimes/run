@@ -148,6 +148,11 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
   const rankCount = db.prepare(`
     SELECT COUNT(*) AS total FROM (SELECT room, name FROM runs WHERE score IS NOT NULL GROUP BY room, name)
   `);
+  const opponents = db.prepare(`
+    SELECT MAX(score) AS best FROM runs
+    WHERE score IS NOT NULL AND NOT (room = ? AND name = ?)
+    GROUP BY room, name ORDER BY best
+  `);
   const entryPosition = db.prepare(`
     SELECT place FROM (SELECT r.id, ROW_NUMBER() OVER (${rankOrder}) AS place ${bestRuns}) WHERE id = ?
   `);
@@ -219,7 +224,7 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
         res.setHeader("Set-Cookie", "runner_session=" + owner + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400");
         const id = randomUUID();
         insert.run(id, owner, name, room, now);
-        return sendJson(res, 201, { id });
+        return sendJson(res, 201, { id, opponents: opponents.all(room, name).map(row => row.best) });
       }
       if (!uuid.test(owner) || typeof body.id !== "string" || !uuid.test(body.id) ||
           !Number.isSafeInteger(body.score) || body.score < 0)

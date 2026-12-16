@@ -23,6 +23,38 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
     throw error;
   }
 
+  // Walk a sorted snapshot only once. Losing points never repeats an announcement.
+  function trackOvertakes(scores) {
+    const notice = $("overtake");
+    let passed = 0;
+    let count = 0;
+    let until = 0;
+    let topTenUntil = 0;
+    let previous = 0;
+    notice.hidden = true;
+    return (score, elapsed) => {
+      if (elapsed >= until || score < previous) {
+        if (!notice.hidden) notice.hidden = true;
+        count = 0;
+        topTenUntil = 0;
+      }
+      previous = score;
+      const before = passed;
+      while (passed < scores.length && score > scores[passed]) passed++;
+      if (before === passed) return;
+      const place = scores.length - passed + 1;
+      // Only announce a real crossing. The high-water mark also handles tied scores.
+      if (scores.length - before >= 10 && place <= 10) topTenUntil = elapsed + 2.4;
+      const topTen = elapsed < topTenUntil;
+      count += passed - before;
+      until = Math.max(topTenUntil, elapsed + 1.6);
+      notice.classList.toggle("top-ten", topTen);
+      const message = topTen ? "進入前 10 名！" : "超越 " + format(count) + " 人";
+      notice.textContent = message + " · 暫居第 " + format(place) + " 名";
+      notice.hidden = false;
+    };
+  }
+
   function submitResult() {
     if (state.game.entry && !state.game.submission) state.game.submission = saveResult(state.game);
   }
@@ -200,5 +232,5 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   $("close-ranks").addEventListener("click", closeRanks);
   $("result-board").addEventListener("click", () => showRanks());
 
-  return { rankRequest, submitResult, showRanks, closeRanks };
+  return { rankRequest, submitResult, showRanks, closeRanks, trackOvertakes };
 };

@@ -204,6 +204,31 @@ test("running music follows speed, eases after hits and FEVER, and resets on the
   assert.equal(player.playbackRate, 1);
 });
 
+test("the top ten notice requires a strict crossing and fires only once per run", () => {
+  const { rank } = loadRunner(["rank"]);
+  const notice = { classList: { toggle() {} } };
+  const $ = id => id === "overtake" ? notice : { addEventListener() {} };
+  const { trackOvertakes } = rank({ $, storage: {}, format: String });
+  const scores = [10, 20, 30, 30, 50, 60, 70, 80, 90, 100, 110, 120];
+  const update = trackOvertakes(scores);
+  update(30, 1);
+  assert.match(notice.textContent, /暫居第 11 名/);
+  update(31, 2);
+  assert.equal(notice.hidden, false);
+  assert.match(notice.textContent, /進入前 10 名.*第 9 名/);
+  update(31, 5);
+  assert.equal(notice.hidden, true);
+  update(10, 6);
+  update(31, 7);
+  assert.equal(notice.hidden, true);
+  update(51, 8);
+  assert.match(notice.textContent, /超越 1 人.*第 8 名/);
+  trackOvertakes(scores.slice(0, 10))(11, 1);
+  assert.match(notice.textContent, /進入前 10 名.*第 10 名/);
+  trackOvertakes(scores.slice(3))(31, 1);
+  assert.doesNotMatch(notice.textContent, /進入前 10 名/);
+});
+
 test("vending machines appear at regular distances and restore one heart up to the cap", () => {
   const { rules, newRun } = createSimulation();
   const interval = 15000;
@@ -535,6 +560,17 @@ test("GET /rank shows ten distinct profiles, keeping each best score", async t =
   const ranks = await board.ranks();
   assert.equal(ranks.length, 10);
   assert.deepEqual(ranks.map(row => row.score), [100, 99, 9, 8, 7, 6, 5, 4, 3, 2]);
+});
+
+test("run start returns sorted opponent bests without the current player or names", async t => {
+  const board = await openBoard(t);
+  for (const [name, room, score] of [["A", "701", 100], ["A", "702", 99], ["B", "701", 10], ["B", "701", 50]]) {
+    const run = await board.start(name, undefined, room);
+    board.advance(6);
+    assert.equal((await board.score(run, score)).status, 201);
+  }
+  const res = await board.post("/runs", { name: "A", room: "701" });
+  assert.deepEqual((await res.json()).opponents, [50, 99]);
 });
 
 test("rank pages deduplicate players, preserve ties and locate a result beyond the top ten", async t => {
