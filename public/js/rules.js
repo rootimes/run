@@ -12,6 +12,7 @@
     pointsPerLevel: 5000, pointsPerSpeedUp: 10000,
     maxBoost, speedBoost: tier => maxBoost * tier / (tier + 4),
     initialHp: 3, hitGuard: 0.83, frontReach: 9, distancePerPoint: 10,
+    slideHeight: 30,
     wallSpacing: (difficulty, pressure) => 1.76 - difficulty * 0.5 - pressure * 0.14,
     vendingInterval: 1000, firstWall: 340, firstItem: 344, minItemGap: 102, wallTravel: 28,
     bubblePoints: 50, wallPoints: 100, feverMultiplier: 2,

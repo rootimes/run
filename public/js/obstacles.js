@@ -2,7 +2,7 @@
 
 window.Runner.obstacles = function (game) {
   const { ground, width, playerX, pace, maxSpeed, speedAt, wallTravel, minItemGap,
-    vendingInterval, wallSpacing } = window.Runner.rules;
+    vendingInterval, wallSpacing, slideHeight } = window.Runner.rules;
 
   const movingWallGapSeconds = 1.15;
 
@@ -96,11 +96,11 @@ window.Runner.obstacles = function (game) {
       const levels = game.elapsed < 12 ? [16] : game.elapsed < 34 ? [16, 27] : [16, 27, 40];
       const hanging = !game.movingWallDue && game.elapsed > 9 && Math.random() < 0.25;
       const moving = game.movingWallDue || (!hanging && game.level > 0 && Math.random() < 0.12 + pressure * 0.4);
-      // Introduce horizontal walls at 10,000, then choose one axis per moving wall.
-      const horizontal = moving && game.level >= 2 &&
-        ((game.level === 2 && game.movingWallDue) || Math.random() < 0.5);
-      game.movingWallDue = false;
-      const h = moving ? 16 : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
+      const horizontal = game.movingWallDue === "horizontal" ||
+        (moving && game.level >= 2 && game.movingWallDue !== "vertical" && Math.random() < 0.5);
+      game.movingWallDue = null;
+      const movingHeight = horizontal ? 24 : 16;
+      const h = moving ? movingHeight : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
       const w = moving || h === 40 ? 24 : range(19, 30);
       const travel = horizontal ? wallTravel : 0;
       const arrivalSpeed = speedAt(game.elapsed + 4);
@@ -183,9 +183,10 @@ window.Runner.obstacles = function (game) {
   function itemY(item) {
     if (item.liftRate) {
       if (item.passY !== undefined) return item.passY;
-      // Leave room above the full running sprite, including its stride.
-      const wave = Math.sin(game.elapsed * item.liftRate + item.x * 0.08);
-      return item.y - Math.min(56, 36 * (1 + wave));
+      // Even the low phase clears the sliding sprite. The high phase clears a runner.
+      const minimum = slideHeight + 4;
+      const wave = (1 + Math.sin(game.elapsed * item.liftRate + item.x * 0.08)) / 2;
+      return item.y - (minimum + (56 - minimum) * wave ** 2);
     }
     if (item.type === "headphones") {
       return item.y + Math.sin(game.elapsed * pace * 3.4 + item.x * 0.08) * 11;

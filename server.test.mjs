@@ -132,7 +132,7 @@ test("the server rejects early finishes and impossible scores without ranking th
   assert.equal((await board.ranks())[0].score, upper);
 });
 
-test("the score bound covers accelerated play with uninterrupted FEVER and combos", () => {
+function createSimulation() {
   const context = createContext({ window: {} });
   runInContext("Math.random = () => 0.6", context);
   for (const file of ["rules", "obstacles", "simulation"]) {
@@ -140,7 +140,87 @@ test("the score bound covers accelerated play with uninterrupted FEVER and combo
     runInContext(source, context, { filename: file + ".js" });
   }
   const { rules, simulation } = context.window.Runner;
-  const game = simulation({ feedback() {}, setHint() {}, format: String, reduceMotion: true }).newRun();
+  const { newRun } = simulation({ feedback() {}, setHint() {}, format: String, reduceMotion: true });
+  return { rules, newRun };
+}
+
+test("a low-scoring first minute previews both wall types without raising the level", () => {
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
+  const seen = new Map();
+  for (let tick = 0; tick < 60 / rules.fixedStep; tick++) {
+    game.guard = 10;
+    game.step(rules.fixedStep);
+    for (const item of game.objects) {
+      if (!(item.liftRate || item.travel) || game.itemX(item) > rules.width || seen.has(item)) continue;
+      assert.ok(!(item.liftRate && item.travel));
+      seen.set(item, game.elapsed);
+    }
+  }
+  assert.equal(seen.size, 2);
+  const [[lift, first], [side, second]] = seen;
+  assert.ok(lift.liftRate && first >= 15 && first < 30);
+  assert.ok(side.travel && second >= 35 && second < 60);
+  assert.equal(lift.h, 16);
+  assert.equal(side.h, 24);
+  assert.equal(game.level, 0);
+  assert.equal(game.speedBoost, 0);
+});
+
+test("a timed jump clears the taller horizontal wall at different speeds and phases", () => {
+  const { rules, newRun } = createSimulation();
+  for (const seconds of [0, 35, 70]) {
+    for (let phase = 0; phase < 12; phase++) {
+      const game = newRun();
+      game.elapsed = seconds + phase * Math.PI / 60;
+      game.movingWallDue = "horizontal";
+      game.step(rules.fixedStep);
+      const wall = game.objects.find(item => item.travel);
+      assert.equal(wall.y + wall.h, rules.ground);
+      game.distance = wall.x + wall.w / 2 - rules.playerX - rules.speedAt(game.elapsed) / 2;
+      game.jumpBuffer = 0.11;
+      for (let tick = 0; tick < 110; tick++) game.step(rules.fixedStep);
+      assert.ok(game.itemX(wall) + wall.w < rules.playerX);
+      assert.equal(game.hp, rules.initialHp);
+    }
+  }
+});
+
+test("sliding clears every lift phase even when the slide expires under a low wall", () => {
+  const { rules, newRun } = createSimulation();
+  for (const speedTime of [0, 80]) {
+    for (let phase = 0; phase < 24; phase++) {
+      const game = newRun();
+      game.heldDown = true;
+      game.combo = 4;
+      game.slideTime = 0.98;
+      const wall = { type: "brick", liftRate: 4, x: rules.playerX + 8, y: rules.ground - 16, h: 16, w: 24 };
+      game.elapsed = speedTime + (phase * Math.PI / 12 + 4 * Math.PI - wall.x * 0.08) / wall.liftRate;
+      game.objects.push(wall);
+      game.step(rules.fixedStep);
+      assert.ok(game.itemY(wall) + wall.h <= rules.ground - rules.slideHeight);
+      for (let tick = 0; tick < 40; tick++) game.step(rules.fixedStep);
+      assert.equal(game.hp, rules.initialHp);
+      assert.equal(game.combo, 4);
+      assert.equal(game.crouching(), false);
+    }
+  }
+});
+
+test("low lifts still hit a standing runner and floor bricks still hit a sliding runner", () => {
+  const { rules, newRun } = createSimulation();
+  for (const liftRate of [0, 4]) {
+    const game = newRun();
+    game.heldDown = !liftRate;
+    game.objects.push({ type: "brick", liftRate, x: rules.playerX - 10, y: rules.ground - 16, h: 16, w: 24 });
+    game.step(rules.fixedStep);
+    assert.equal(game.hp, rules.initialHp - 1);
+  }
+});
+
+test("the score bound covers accelerated play with uninterrupted FEVER and combos", () => {
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
   // Stress the bound by granting continuous protection and collecting every white bubble.
   for (let frame = 0; frame < 180 / rules.fixedStep; frame++) {
     if (game.elapsed >= 2) game.fever = 8;

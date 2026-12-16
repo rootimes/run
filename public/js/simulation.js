@@ -3,12 +3,12 @@
 window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }) {
   const { ground, playerX, pace, speedAt, pointsPerLevel, pointsPerSpeedUp, firstWall, firstItem,
     vendingInterval, speedBoost, bubblePoints, wallPoints, feverMultiplier, comboBonus,
-    initialHp, hitGuard, frontReach, distancePerPoint } = window.Runner.rules;
+    initialHp, hitGuard, frontReach, distancePerPoint, slideHeight } = window.Runner.rules;
 
   const gravity = 460;
   const jumpSpeed = 232;
 
-  const slideHeight = 30;
+  const rearReach = 7;
 
   const range = (min, max) => min + Math.random() * (max - min);
 
@@ -29,6 +29,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       stride: 0,
       elapsed: 0,
       slideTime: 0,
+      slideUntil: 0,
       bonus: 0,
       combo: 0,
       bestCombo: 0,
@@ -44,7 +45,8 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       lastWallEnd: -Infinity,
       level: 0,
       speedBoost: 0,
-      movingWallDue: false,
+      movingWallDue: null,
+      introducedWalls: 0,
       nextChallenge: 75,
       pattern: 0,
       nextItem: firstItem,
@@ -64,7 +66,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
     }
 
     function crouching() {
-      return game.heldDown && game.slideTime < 1 && game.lift === 0;
+      return game.lift === 0 && (game.distance < game.slideUntil || (game.heldDown && game.slideTime < 1));
     }
 
     function burst(x, y, amount) {
@@ -218,10 +220,14 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       for (const item of game.objects) {
         const x = itemX(item);
         const y = itemY(item);
-        if (x >= playerX + frontReach || x + item.w <= playerX - 7) continue;
+        if (x >= playerX + frontReach || x + item.w <= playerX - rearReach) continue;
         if (item.liftRate && (y + item.h <= head || y >= feet - 1)) {
           // Keep a clear path while running underneath or jumping over the wall.
           item.passY = y;
+          if (crouching() && y + item.h > feet - 39) {
+            // Finish a safe slide before standing up, even if the timer expires mid-wall.
+            game.slideUntil = item.x + item.w - playerX + rearReach;
+          }
         }
         if (y < feet - 1 && y + item.h > head) {
           collide(item, x + item.w / 2, y + item.h / 2);
@@ -232,12 +238,24 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       const nextLevelScore = (game.level + 1) * pointsPerLevel;
       if (score() >= nextLevelScore && game.hp > 0) {
         game.level++;
-        game.movingWallDue = true;
+        game.movingWallDue = game.level === 1 ? "vertical" : game.level === 2 ? "horizontal" : "random";
+        game.introducedWalls = Math.max(game.introducedWalls, Math.min(game.level, 2));
         let tip = "難度提升";
-        if (game.level === 1) tip = "升降牆抬高時可以直接跑過";
+        if (game.level === 1) tip = "升降牆可以蹲著過，抬高時能直接跑過";
         else if (game.level === 2) tip = "跑速提升，注意左右移動的牆";
         else if (nextLevelScore % pointsPerSpeedUp === 0) tip = "難度與跑速提升";
         feedback(format(nextLevelScore) + " 分！" + tip);
+      } else if (!game.movingWallDue && game.hp > 0) {
+        // Preview each motion once without increasing the score-based difficulty.
+        if (game.introducedWalls === 0 && game.elapsed >= 15) {
+          game.movingWallDue = "vertical";
+          game.introducedWalls = 1;
+          feedback("升降牆來了，按住蹲就能通過");
+        } else if (game.introducedWalls === 1 && game.elapsed >= 35) {
+          game.movingWallDue = "horizontal";
+          game.introducedWalls = 2;
+          feedback("注意左右移動的牆，抓準時機跳過");
+        }
       }
       game.objects = game.objects.filter((item) => !item.used && itemX(item) + item.w >= 0);
       game.sparks = moveParticles(game.sparks, dt);
