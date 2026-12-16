@@ -3,10 +3,7 @@
 window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }) {
   const { ground, playerX, pace, speedAt, pointsPerLevel, firstWall, firstItem,
     vendingInterval, bubblePoints, wallPoints, feverMultiplier, feverDuration, comboBonus,
-    initialHp, hitGuard, frontReach, distancePerPoint, slideHeight } = window.Runner.rules;
-
-  const gravity = 460;
-  const jumpSpeed = 232;
+    initialHp, hitGuard, frontReach, distancePerPoint, slideHeight, jumpDuration, jumpHeight } = window.Runner.rules;
 
   const rearReach = 7;
 
@@ -39,7 +36,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       fever: 0,
       guard: 0,
       lift: 0,
-      verticalSpeed: 0,
+      jumpRemaining: 0,
       jumpBuffer: 0,
       nextBrick: firstWall,
       lastWallEnd: -Infinity,
@@ -179,7 +176,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
             ? "FEVER 無敵暴衝"
             : game.elapsed < 9
               ? "跳過城牆，收集白氣泡"
-              : "遇到懸空牆，按住 ↓ 滑行");
+              : "所有牆都能跳過，懸空牆也能蹲著過");
       }
       game.guard = Math.max(0, game.guard - dt);
       if (game.fever > 0) {
@@ -202,19 +199,17 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
         game.stride = (game.stride + Math.min(speed / 52, 2.8) * motionDt) % 1;
       }
       if (game.jumpBuffer > 0 && game.lift === 0 && !crouching()) {
-        game.verticalSpeed = jumpSpeed;
-        game.lift = 0.01;
+        game.jumpRemaining = jumpDuration;
         game.jumpBuffer = 0;
       }
       game.jumpBuffer = Math.max(0, game.jumpBuffer - dt);
-      if (game.lift > 0) {
-        game.lift += game.verticalSpeed * motionDt;
-        game.verticalSpeed -= gravity * motionDt;
-        if (game.lift <= 0) {
-          game.lift = 0;
-          game.stride = 0;
-          game.verticalSpeed = 0;
-        }
+      if (game.jumpRemaining > 0) {
+        // Keep the landing time fixed when tuning the height of the arc.
+        game.jumpRemaining -= dt;
+        if (game.jumpRemaining < 1e-9) game.jumpRemaining = 0;
+        const remaining = game.jumpRemaining / jumpDuration;
+        game.lift = 4 * jumpHeight * remaining * (1 - remaining);
+        if (game.jumpRemaining === 0) game.stride = 0;
       }
       spawn();
       const feet = ground - game.lift;
@@ -243,15 +238,18 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
         game.movingWallDue = game.level === 1 ? "vertical" : game.level === 2 ? "horizontal" : "random";
         game.introducedWalls = Math.max(game.introducedWalls, Math.min(game.level, 2));
         let tip = "難度提升";
-        if (game.level === 1) tip = "升降牆可以蹲著過，抬高時能直接跑過";
-        else if (game.level === 2) tip = "注意左右移動的牆";
+        if (game.level === 1) tip = "升降牆可跳可蹲，抬高時能直接跑過";
+        else if (game.level === 2) {
+          game.nextChallenge = Math.min(game.nextChallenge, game.elapsed + 2);
+          tip = "小心連續高牆";
+        } else if (game.level === 3) tip = "三連牆登場，抓準節奏連跳";
         feedback(format(nextLevelScore) + " 分！" + tip);
       } else if (!game.movingWallDue && game.hp > 0) {
         // Preview each motion once without increasing the score-based difficulty.
         if (game.introducedWalls === 0 && game.elapsed >= 15) {
           game.movingWallDue = "vertical";
           game.introducedWalls = 1;
-          feedback("升降牆來了，按住蹲就能通過");
+          feedback("升降牆來了，跳過或按住蹲");
         } else if (game.introducedWalls === 1 && game.elapsed >= 35) {
           game.movingWallDue = "horizontal";
           game.introducedWalls = 2;

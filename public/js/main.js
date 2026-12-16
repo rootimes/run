@@ -128,7 +128,7 @@
     state.game.runId = runId;
     state.confetti = [];
     updateHud();
-    feedback("跨越矮牆，側滑穿過懸空牆");
+    feedback("所有牆都能跳過，懸空牆也能蹲著過");
     show("running");
     $("jump").focus({ preventScroll: true, focusVisible: false });
   }

@@ -280,6 +280,72 @@ test("a timed jump clears the taller horizontal wall at different speeds and pha
   }
 });
 
+test("a jump lasts 0.85 seconds and clears a lift at every phase with timing leeway", () => {
+  const { rules, newRun } = createSimulation();
+  for (const speedTime of [0, 15, 30]) {
+    for (let phase = 0; phase < 24; phase++) {
+      for (const offset of [-0.06, 0, 0.06]) {
+        const game = newRun();
+        game.nextItem = game.nextBrick = game.nextVending = Infinity;
+        const wall = { type: "brick", liftRate: 6, x: 340, y: rules.ground - 16, h: 16, w: 24 };
+        game.objects.push(wall);
+        game.elapsed = 100 + phase * Math.PI / (12 * wall.liftRate);
+        game.lastWallHit = game.elapsed - speedTime;
+        const lead = rules.jumpDuration / 2 + offset;
+        game.distance = wall.x + wall.w / 2 - rules.playerX - game.runSpeed(lead / 2) * rules.pace * lead;
+        game.jumpBuffer = 0.11;
+        for (let tick = 1; tick <= 102; tick++) {
+          game.step(rules.fixedStep);
+          if (tick === 51) assert.equal(game.lift, rules.jumpHeight);
+        }
+        assert.equal(game.lift, 0);
+        assert.ok(game.itemX(wall) + wall.w < rules.playerX);
+        assert.equal(game.hp, rules.initialHp);
+      }
+    }
+  }
+});
+
+test("generated courses through triple walls can be cleared with jumps alone", () => {
+  let seed = 17;
+  const { rules, newRun } = createSimulation(() => (seed = seed * 16807 % 2147483647) / 2147483647);
+  const seen = new Set();
+  for (const level of [0, 2, 3, 4, 50]) {
+    const game = newRun();
+    game.nextItem = game.nextVending = Infinity;
+    game.level = level;
+    game.bonus = level * rules.pointsPerLevel;
+    // Also exercise endgame patterns at the initial speed after a reset.
+    game.elapsed = level ? 180 : 0;
+    game.lastWallHit = game.elapsed;
+    let jumped;
+    const groups = new Set();
+    for (let tick = 0; tick < 120 / rules.fixedStep; tick++) {
+      const wall = game.objects.find(item => item !== jumped && item.x > game.distance + rules.playerX);
+      const lead = rules.jumpDuration / 2;
+      if (wall && wall.x + wall.w / 2 - game.distance - rules.playerX <= game.runSpeed(lead / 2) * rules.pace * lead) {
+        assert.equal(game.lift, 0, "must land before the next takeoff");
+        game.jumpBuffer = 0.11;
+        jumped = wall;
+        seen.add(wall.liftRate ? "lift" : wall.travel ? "side" : wall.hanging ? "hanging" : wall.h);
+      }
+      // A wall behind the runner can still be visible when the next group spawns.
+      const nextBrick = game.nextBrick;
+      const levelAtSpawn = game.level;
+      game.step(rules.fixedStep);
+      const group = game.objects.filter(item => item.challenge && item.x >= nextBrick);
+      if (group.length) {
+        assert.ok(group.length <= (levelAtSpawn >= 3 ? 3 : 2));
+        if (levelAtSpawn === level) groups.add(group.length);
+      }
+      assert.equal(game.hp, rules.initialHp, "collision at level " + level + " on tick " + tick);
+    }
+    if (level >= 3) assert.deepEqual(groups, new Set([2, 3]));
+    if (level === 2) assert.deepEqual(groups, new Set([2]));
+  }
+  for (const kind of ["lift", "side", "hanging", 16, 27, 40, 46, 51]) assert.ok(seen.has(kind), kind);
+});
+
 test("sliding clears every lift phase even when the slide expires under a low wall", () => {
   const { rules, newRun } = createSimulation();
   for (const speedTime of [0, 80]) {

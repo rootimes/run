@@ -2,9 +2,13 @@
 
 window.Runner.obstacles = function (game) {
   const { ground, width, playerX, pace, maxSpeed, wallTravel, minItemGap,
-    vendingInterval, wallSpacing, slideHeight } = window.Runner.rules;
+    vendingInterval, wallSpacing, slideHeight, jumpDuration } = window.Runner.rules;
 
+  // Leave time to land and jump again even at the highest difficulty.
+  const minWallSeconds = jumpDuration + 0.2;
   const movingWallGapSeconds = 1.15;
+  const hangingHeight = 16;
+  const hangingClearance = slideHeight + 6;
 
   const range = (min, max) => min + Math.random() * (max - min);
 
@@ -58,13 +62,16 @@ window.Runner.obstacles = function (game) {
       if (!game.movingWallDue && game.elapsed >= game.nextChallenge) {
         const finalStage = game.level > 0 || game.elapsed >= 165;
         const paired = finalStage || game.elapsed >= 105;
+        const triple = game.level >= 3 && game.pattern % 2 === 1;
         const topSpeed = maxSpeed * pace;
-        // Alternate double jumps with a slide on either side of a high jump.
+        // Hanging walls in a pair can be cleared with either a jump or a slide.
         const combo = finalStage ? game.pattern % 3 : 0;
-        const separation = topSpeed * (combo ? 1.16 : finalStage ? 0.99 : 1.06);
-        const secondOffset = vendingOffset(game.nextBrick + separation);
-        if (paired && Math.abs(secondOffset) < 115) {
-          game.nextBrick += 116 - secondOffset;
+        const separation = topSpeed * (combo ? 1.16 : finalStage ? minWallSeconds : 1.06);
+        const offsets = paired ? [vendingOffset(game.nextBrick + separation)] : [];
+        if (triple) offsets.push(vendingOffset(game.nextBrick + 2 * separation));
+        const conflict = offsets.find(offset => Math.abs(offset) < 115);
+        if (conflict !== undefined) {
+          game.nextBrick += 116 - conflict;
           continue;
         }
         const addWall = (w, h, hanging = false) => {
@@ -72,20 +79,24 @@ window.Runner.obstacles = function (game) {
           game.objects.push({
             type: "brick",
             x: game.nextBrick,
-            y: ground - h - (hanging ? 38 : 0),
+            y: ground - h - (hanging ? hangingClearance : 0),
             w,
             h,
             hanging,
             challenge: true,
           });
         };
-        if (combo === 1) addWall(36, 20, true);
+        if (combo === 1) addWall(36, hangingHeight, true);
         else addWall(finalStage ? 42 : paired ? 38 : 34, finalStage ? 51 : paired ? 49 : 46);
         if (paired) {
-          // A full jump takes 0.85 s, leaving a short landing window before takeoff.
           game.nextBrick += separation;
-          if (combo === 2) addWall(36, 20, true);
+          if (combo === 2) addWall(36, hangingHeight, true);
           else addWall(finalStage ? 34 : 26, finalStage ? 46 : 40);
+        }
+        if (triple) {
+          game.nextBrick += separation;
+          if (combo === 0) addWall(36, hangingHeight, true);
+          else addWall(42, 51);
         }
         if (finalStage) game.pattern++;
         game.nextBrick += topSpeed * 1.32;
@@ -99,7 +110,7 @@ window.Runner.obstacles = function (game) {
         (moving && game.level >= 2 && game.movingWallDue !== "vertical" && Math.random() < 0.5);
       game.movingWallDue = null;
       const movingHeight = horizontal ? 24 : 16;
-      const h = moving ? movingHeight : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
+      const h = moving ? movingHeight : hanging ? hangingHeight : levels[Math.floor(Math.random() * levels.length)];
       const w = moving || h === 40 ? 24 : range(19, 30);
       const travel = horizontal ? wallTravel : 0;
       const arrivalSpeed = game.runSpeed(4);
@@ -113,7 +124,7 @@ window.Runner.obstacles = function (game) {
       game.objects.push({
         type: "brick",
         x: game.nextBrick,
-        y: ground - h - (hanging ? 38 : 0),
+        y: ground - h - (hanging ? hangingClearance : 0),
         w,
         h,
         hanging,
@@ -121,7 +132,7 @@ window.Runner.obstacles = function (game) {
         travel,
       });
       game.lastWallEnd = game.nextBrick + w + travel;
-      const spacing = wallSpacing(difficulty, pressure) + range(0, 0.22);
+      const spacing = Math.max(minWallSeconds * pace, wallSpacing(difficulty, pressure) + range(0, 0.22));
       game.nextBrick = moving ? game.lastWallEnd + gap : game.nextBrick + arrivalSpeed * spacing;
     }
     while (game.nextItem <= edge) {
@@ -175,10 +186,11 @@ window.Runner.obstacles = function (game) {
   function itemY(item) {
     if (item.liftRate) {
       if (item.passY !== undefined) return item.passY;
-      // Even the low phase clears the sliding sprite. The high phase clears a runner.
-      const minimum = slideHeight + 4;
+      // A 32–42 gap allows a slide at the bottom and a standing pass at the top.
+      // The 16-unit wall stays below the jump arc throughout the crossing.
+      const minimum = slideHeight + 2;
       const wave = (1 + Math.sin(game.elapsed * item.liftRate + item.x * 0.08)) / 2;
-      return item.y - (minimum + (56 - minimum) * wave ** 2);
+      return item.y - (minimum + 10 * wave ** 2);
     }
     if (item.type === "headphones") {
       return item.y + Math.sin(game.elapsed * pace * 3.4 + item.x * 0.08) * 11;
