@@ -1,8 +1,8 @@
 "use strict";
 
 window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }) {
-  const { ground, playerX, pace, speedAt, pointsPerLevel, pointsPerSpeedUp, firstWall, firstItem,
-    vendingInterval, speedBoost, bubblePoints, wallPoints, feverMultiplier, comboBonus,
+  const { ground, playerX, pace, speedAt, pointsPerLevel, firstWall, firstItem,
+    vendingInterval, bubblePoints, wallPoints, feverMultiplier, comboBonus,
     initialHp, hitGuard, frontReach, distancePerPoint, slideHeight } = window.Runner.rules;
 
   const gravity = 460;
@@ -44,7 +44,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       nextBrick: firstWall,
       lastWallEnd: -Infinity,
       level: 0,
-      speedBoost: 0,
+      lastWallHit: 0,
       movingWallDue: null,
       introducedWalls: 0,
       nextChallenge: 75,
@@ -60,6 +60,10 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
     };
 
     const { spawn, itemX, itemY } = window.Runner.obstacles(game);
+
+    function runSpeed(ahead = 0) {
+      return speedAt(game.elapsed - game.lastWallHit + ahead);
+    }
 
     function score() {
       return Math.max(0, Math.floor(game.distance / distancePerPoint) + game.bonus);
@@ -120,7 +124,10 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
             awardPoints(wallPoints);
             feedback("撞碎磚塊 +" + wallPoints);
             burst(x, y, 13);
-          } else if (game.guard > 0) {
+            break;
+          }
+          game.lastWallHit = game.elapsed;
+          if (game.guard > 0) {
             burst(x, y, 8);
           } else {
             game.guard = hitGuard;
@@ -184,12 +191,8 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
           feedback("FEVER 結束，短暫保護中");
         }
       }
-      const speed = speedAt(game.elapsed) * (game.fever > 0 ? feverMultiplier : 1);
-      // Ramp up over several strides. Keep jump range and timed abilities unchanged.
-      const speedTier = Math.floor(game.level * pointsPerLevel / pointsPerSpeedUp);
-      const targetBoost = speedBoost(speedTier);
-      game.speedBoost = Math.min(targetBoost, game.speedBoost + dt * 0.04);
-      const motionDt = dt * pace * (1 + game.speedBoost);
+      const speed = runSpeed() * (game.fever > 0 ? feverMultiplier : 1);
+      const motionDt = dt * pace;
       game.distance += speed * motionDt;
       if (!game.heldDown) game.slideTime = 0;
       if (crouching()) {
@@ -242,8 +245,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
         game.introducedWalls = Math.max(game.introducedWalls, Math.min(game.level, 2));
         let tip = "難度提升";
         if (game.level === 1) tip = "升降牆可以蹲著過，抬高時能直接跑過";
-        else if (game.level === 2) tip = "跑速提升，注意左右移動的牆";
-        else if (nextLevelScore % pointsPerSpeedUp === 0) tip = "難度與跑速提升";
+        else if (game.level === 2) tip = "注意左右移動的牆";
         feedback(format(nextLevelScore) + " 分！" + tip);
       } else if (!game.movingWallDue && game.hp > 0) {
         // Preview each motion once without increasing the score-based difficulty.
@@ -261,7 +263,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       game.sparks = moveParticles(game.sparks, dt);
     }
 
-    return Object.assign(game, { step, score, crouching, itemX, itemY });
+    return Object.assign(game, { step, score, runSpeed, crouching, itemX, itemY });
   }
 
   return { newRun, moveParticles };

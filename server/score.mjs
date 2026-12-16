@@ -2,14 +2,17 @@ import rules from "../public/js/rules.js";
 
 const {
   playerX, frontReach, firstItem, firstWall, minItemGap, wallTravel, wallSpacing,
-  initialHp, hitGuard, pace, speedAt, maxBoost, feverMultiplier, pointsPerSpeedUp,
+  initialHp, hitGuard, pace, speedAt, feverMultiplier,
   distancePerPoint, bubblePoints, wallPoints, comboBonus,
 } = rules;
 
 const reach = playerX + frontReach;
 // There are no headphones before the first wall. Later hits require the guard to expire.
 const firstHit = Math.min(2, (firstWall - reach) / (speedAt(2) * pace));
-const earliestFinish = firstHit + (initialHp - 1) * hitGuard;
+// Within four seconds only the opening pattern is possible. FEVER prevents damage.
+const openingGap = speedAt(0) * wallSpacing(4 / 80, 0);
+const openingFinish = (firstWall + (initialHp - 1) * openingGap - reach) / (speedAt(4) * pace);
+const earliestFinish = Math.max(firstHit + (initialHp - 1) * hitGuard, Math.min(4, openingFinish));
 
 function pointsAtDistance(distance) {
   const edge = distance + reach;
@@ -24,14 +27,12 @@ function pointsAtDistance(distance) {
 }
 
 // The server stores whole seconds. Allow for rounding and one frame of simulation.
-// Assume continuous FEVER after the first wall, every pickup white and every wall broken.
+// Assume an unbroken speed streak, all scoring bubbles, and FEVER after the first wall.
 export function maximumScore(elapsedSeconds) {
   const time = elapsedSeconds + 1 + 0.05;
   if (elapsedSeconds < 0 || time < earliestFinish) return -1;
   // The capped linear speed curve is concave, so midpoint speed bounds the average.
   const fullFeverDistance = speedAt(time / 2 + rules.fixedStep) * time * pace * feverMultiplier;
   const distance = fullFeverDistance - speedAt(0) * firstHit * pace * (feverMultiplier - 1);
-  const upper = pointsAtDistance(distance * (1 + maxBoost));
-  const tier = Math.floor(upper / pointsPerSpeedUp);
-  return pointsAtDistance(distance * (1 + rules.speedBoost(tier)));
+  return pointsAtDistance(distance);
 }

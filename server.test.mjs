@@ -132,17 +132,46 @@ test("the server rejects early finishes and impossible scores without ranking th
   assert.equal((await board.ranks())[0].score, upper);
 });
 
-function createSimulation() {
-  const context = createContext({ window: {} });
-  runInContext("Math.random = () => 0.6", context);
-  for (const file of ["rules", "obstacles", "simulation"]) {
+function loadRunner(files, globals = {}) {
+  const context = createContext({ window: {}, ...globals });
+  for (const file of ["rules", ...files]) {
     const source = readFileSync(new URL("./public/js/" + file + ".js", import.meta.url), "utf8");
     runInContext(source, context, { filename: file + ".js" });
   }
-  const { rules, simulation } = context.window.Runner;
+  return context.window.Runner;
+}
+
+function createSimulation(roll = 0.6) {
+  const math = Object.create(Math);
+  math.random = typeof roll === "function" ? roll : () => roll;
+  const { rules, simulation } = loadRunner(["obstacles", "simulation"], { Math: math });
   const { newRun } = simulation({ feedback() {}, setHint() {}, format: String, reduceMotion: true });
   return { rules, newRun };
 }
+
+test("running accelerates without obstacles or points and only a wall resets the base speed", () => {
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
+  game.nextBrick = game.nextItem = game.nextVending = Infinity;
+  assert.equal(game.runSpeed(), 185);
+  assert.equal(game.runSpeed(15), 305);
+  assert.equal(game.runSpeed(29), 417);
+  assert.equal(game.runSpeed(30), 425);
+  for (let tick = 0; tick < 1200; tick++) game.step(rules.fixedStep);
+  assert.ok(game.runSpeed() > rules.initialSpeed);
+  const hit = type => {
+    game.objects.push({ type, x: game.distance + rules.playerX, y: rules.ground - 22, h: 22, w: 22 });
+    game.step(rules.fixedStep);
+  };
+  hit("black");
+  assert.equal(game.runSpeed(), rules.speedAt(game.elapsed));
+  hit("brick");
+  assert.equal(game.runSpeed(), rules.initialSpeed);
+  game.bonus = 10000;
+  game.step(rules.fixedStep);
+  assert.ok(Math.abs(game.runSpeed() - rules.speedAt(rules.fixedStep)) < 1e-8);
+  assert.equal(game.runSpeed(100), rules.maxSpeed);
+});
 
 test("a low-scoring first minute previews both wall types without raising the level", () => {
   const { rules, newRun } = createSimulation();
@@ -164,12 +193,12 @@ test("a low-scoring first minute previews both wall types without raising the le
   assert.equal(lift.h, 16);
   assert.equal(side.h, 24);
   assert.equal(game.level, 0);
-  assert.equal(game.speedBoost, 0);
+  assert.equal(game.runSpeed(), rules.speedAt(game.elapsed - game.lastWallHit));
 });
 
 test("a timed jump clears the taller horizontal wall at different speeds and phases", () => {
   const { rules, newRun } = createSimulation();
-  for (const seconds of [0, 35, 70]) {
+  for (const seconds of [0, 15, 30]) {
     for (let phase = 0; phase < 12; phase++) {
       const game = newRun();
       game.elapsed = seconds + phase * Math.PI / 60;
@@ -232,7 +261,7 @@ test("the score bound covers accelerated play with uninterrupted FEVER and combo
   }
   assert.ok(game.score() > 50000);
   assert.ok(game.bestCombo > 100);
-  assert.ok(game.speedBoost > 0);
+  assert.ok(game.runSpeed() <= rules.maxSpeed);
 });
 
 test("long runs allow high scores while expired pending runs stay invalid", async t => {

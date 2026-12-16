@@ -1,7 +1,7 @@
 "use strict";
 
 window.Runner.obstacles = function (game) {
-  const { ground, width, playerX, pace, maxSpeed, speedAt, wallTravel, minItemGap,
+  const { ground, width, playerX, pace, maxSpeed, wallTravel, minItemGap,
     vendingInterval, wallSpacing, slideHeight } = window.Runner.rules;
 
   const movingWallGapSeconds = 1.15;
@@ -103,8 +103,8 @@ window.Runner.obstacles = function (game) {
       const h = moving ? movingHeight : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
       const w = moving || h === 40 ? 24 : range(19, 30);
       const travel = horizontal ? wallTravel : 0;
-      const arrivalSpeed = speedAt(game.elapsed + 4);
-      const gap = movingWallGapSeconds * arrivalSpeed * pace * (1 + game.speedBoost);
+      const arrivalSpeed = game.runSpeed(4);
+      const gap = movingWallGapSeconds * arrivalSpeed * pace;
       if (moving) {
         // Reserve the whole horizontal swing, including when both walls move.
         game.nextBrick = Math.max(game.nextBrick, game.lastWallEnd + gap + travel);
