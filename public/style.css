@@ -143,9 +143,17 @@ button:focus-visible {
 }
 .ranking {
   width: min(450px, 100%);
+  text-align: left;
+}
+.ranking,
+.rank-list {
   display: flex;
   flex-direction: column;
-  text-align: left;
+}
+.rank-list {
+  min-height: 0;
+  min-width: 0;
+  flex: auto;
 }
 .ranking-head {
   justify-content: space-between;
@@ -1099,53 +1107,5 @@ body:not([data-mode="menu"]) #help-button {
     width: 56px;
     height: 56px;
     font-size: 26px;
-  }
-}
-
-/* Let the ranking panel use the full stage, including the control rows. */
-body[data-mode="ranking"] .cabinet,
-body[data-mode="ranking"] .field {
-  position: static;
-  overflow: visible;
-  isolation: auto;
-}
-body.cover-ranking .cabinet {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-}
-.cover-ranking .field {
-  height: 100%;
-}
-.cover-ranking #game,
-.cover-ranking .controls {
-  display: none;
-}
-.cover-ranking .overlay {
-  background: #06163299;
-}
-.ranking-scroll {
-  position: relative;
-}
-.ranking-scroll th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-@container (max-width:400px) {
-  .ranking-head {
-    gap: 4px;
-  }
-  .ranking-head h2 {
-    font-size: 16px;
-    letter-spacing: 0;
-  }
-  .ranking-head button {
-    padding-inline: 6px;
-    font-size: 13px;
-  }
-  .ranking-head .crown {
-    display: none;
   }
 }

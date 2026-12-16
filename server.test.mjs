@@ -537,6 +537,33 @@ test("GET /rank shows ten distinct profiles, keeping each best score", async t =
   assert.deepEqual(ranks.map(row => row.score), [100, 99, 9, 8, 7, 6, 5, 4, 3, 2]);
 });
 
+test("rank pages deduplicate players, preserve ties and locate a result beyond the top ten", async t => {
+  const board = await openBoard(t);
+  const read = query => fetch(board.base + "/rank?" + query).then(res => res.json());
+  assert.deepEqual(await read("page=1"), { page: 1, pages: 1, offset: 0, entries: [] });
+  for (const page of ["0", "-1", "1.5", "abc", "99999999999999999999"]) {
+    assert.equal((await fetch(board.base + "/rank?page=" + page)).status, 400);
+  }
+  const runs = [];
+  for (let i = 0; i < 23; i++) {
+    const run = await board.start("玩家" + i);
+    board.advance(6);
+    assert.equal((await board.score(run, 100)).status, 201);
+    runs.push(run);
+  }
+  const lower = await board.start("玩家0");
+  board.advance(6);
+  await board.score(lower, 90);
+  const pages = await Promise.all([1, 2, 3].map(n => read("page=" + n)));
+  assert.deepEqual(pages.map(p => [p.page, p.pages, p.offset, p.entries.length]),
+    [[1, 3, 0, 10], [2, 3, 10, 10], [3, 3, 20, 3]]);
+  assert.deepEqual(pages.flatMap(p => p.entries.map(e => e.id)), runs.map(r => r.id));
+  assert.deepEqual(await read("entry=" + runs[10].id), pages[1]);
+  assert.deepEqual(await read("entry=" + lower.id), pages[0]);
+  assert.deepEqual(await read("page=999"), pages[2]);
+  assert.deepEqual(await board.ranks(), pages[0].entries);
+});
+
 test("start and finish quotas are separate, retries remain safe, the next minute recovers", async t => {
   const board = await openBoard(t);
   const first = await board.start("玩家");

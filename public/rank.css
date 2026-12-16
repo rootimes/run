@@ -1,0 +1,87 @@
+/* Let the ranking panel use the full stage, including the control rows. */
+body[data-mode="ranking"] .cabinet,
+body[data-mode="ranking"] .field {
+  position: static;
+  overflow: visible;
+  isolation: auto;
+}
+body.cover-ranking .cabinet {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100dvh;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+.cover-ranking .field {
+  height: 100%;
+}
+.cover-ranking #game,
+.cover-ranking .controls {
+  display: none;
+}
+.cover-ranking .overlay {
+  background: #06163299;
+  container: board / size;
+  padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+}
+.ranking-scroll {
+  position: relative;
+}
+.overlay:has(#ranking:not([hidden])) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+:where(body[data-mode="ranking"]) #ranking:has(#rank-pages:not([hidden])) {
+  height: min(100%, 510px);
+}
+#ranking:has(#rank-pages:not([hidden])) .ranking-scroll {
+  flex-grow: 1;
+}
+body[data-mode="ranking"] #ranking {
+  padding: 8px 14px;
+}
+body[data-mode="ranking"] .ranking-head h2 {
+  font-size: 20px;
+}
+body[data-mode="ranking"] .ranking td,
+body[data-mode="ranking"] .ranking th {
+  padding-block: 2px;
+}
+#rank-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#rank-pages button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+.ranking-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+@container (max-width:400px) {
+  .ranking-head {
+    gap: 4px;
+  }
+  .ranking-head h2 {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .ranking-head button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .ranking-head .crown {
+    display: none;
+  }
+}

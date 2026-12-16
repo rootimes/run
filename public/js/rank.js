@@ -49,33 +49,69 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   $("resubmit").addEventListener("click", submitResult);
 
   let rankView = 0;
-  async function showRanks(entry = state.mode === "result" ? state.game.entry : null) {
+  const pager = $("rank-pages");
+  const prev = $("rank-prev");
+  const next = $("rank-next");
+
+  function readPage(page, entry) {
+    if (sharedRank) {
+      const query = !page && entry ? "entry=" + encodeURIComponent(entry.id) : "page=" + (page || 1);
+      return rankRequest("/rank?" + query);
+    }
+    const { rankPageSize: size } = window.Runner.rules;
+    const index = entry ? records.ranks.findIndex(rank => rank.id === entry.id) : -1;
+    const pages = Math.max(1, Math.ceil(records.ranks.length / size));
+    page = Math.min(page || Math.floor(Math.max(0, index) / size) + 1, pages);
+    const offset = (page - 1) * size;
+    return { page, pages, offset, entries: records.ranks.slice(offset, offset + size) };
+  }
+
+  function showRanks(entry = state.mode === "result" ? state.game.entry : null) {
     if (state.mode === "running") pauseRun();
     state.returnFromRanks = state.mode;
     $("rank-retry").hidden = state.mode !== "result";
     show("ranking");
+    $("rank-rows").replaceChildren();
+    pager.hidden = true;
+    $("share-ranks").disabled = true;
+    return loadPage(entry);
+  }
+
+  async function loadPage(entry, requested) {
     const view = ++rankView;
+    const current = () => view === rankView && state.mode === "ranking";
     const rows = $("rank-rows");
-    rows.replaceChildren();
-    let ranks = records.ranks;
-    if (sharedRank) {
-      $("share-ranks").disabled = true;
-      setNote("ranks-note", "正在讀取排行榜…");
-      try {
-        // The toolbar can open the board while the result is still being saved.
-        if (entry && state.game.submission) await state.game.submission;
-        ranks = await rankRequest("/rank");
-      } catch {
-        if (view === rankView && state.mode === "ranking") setNote("ranks-note", "讀取失敗，請返回後再試一次。");
-        return;
-      }
-      if (view !== rankView || state.mode !== "ranking") return;
+    const wasFirst = prev.disabled;
+    const wasLast = next.disabled;
+    prev.disabled = next.disabled = true;
+    let resultPage;
+    try {
+      if (sharedRank) setNote("ranks-note", "正在讀取排行榜…");
+      if (entry && state.game.submission) await state.game.submission;
+      if (!current()) return;
+      resultPage = await readPage(requested, entry);
+    } catch {
+      if (!current()) return;
+      prev.disabled = wasFirst;
+      next.disabled = wasLast;
+      setNote("ranks-note", requested ? "讀取失敗，請再試一次。" : "讀取失敗，請返回後再試一次。");
+      return;
     }
+    if (!current()) return;
+    const { page, pages, offset, entries: ranks } = resultPage;
+    pager.hidden = pages <= 1;
+    prev.disabled = page <= 1;
+    next.disabled = page >= pages;
+    prev.onclick = () => loadPage(entry, page - 1);
+    next.onclick = () => loadPage(entry, page + 1);
+    $("rank-page").textContent = page + " / " + pages;
     $("share-ranks").disabled = false;
+    rows.replaceChildren();
     ranks.forEach((rank, index) => {
       const row = rows.insertRow();
+      const position = offset + index + 1;
       if (rank.id === entry?.id) row.classList.add("new-entry");
-      for (const value of [index + 1, rank.name, rank.room || "—", rank.score]) {
+      for (const value of [position, rank.name, rank.room || "—", rank.score]) {
         row.insertCell().textContent = typeof value === "number" ? format(value) : value;
       }
     });
@@ -85,7 +121,17 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
       cell.className = "empty";
       cell.textContent = "先跑一局，就能登錄成績。";
     }
-    const place = entry ? ranks.findIndex((rank) => rank.id === entry.id) + 1 : 0;
+    setNote("ranks-note", sharedRank ? "同班同名只列最高分。" :
+      storage.available ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。");
+    // A submitted run only wins a place if it is this player's best entry.
+    const index = ranks.findIndex(rank => rank.id === entry?.id);
+    const place = index < 0 ? 0 : offset + index + 1;
+    const list = document.querySelector(".ranking-scroll");
+    list.scrollTop = 0;
+    const selected = rows.querySelector(".new-entry");
+    if (selected) list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2);
+
+    if (requested) return;
     const result =
       state.returnFromRanks === "menu"
         ? records.best
@@ -96,12 +142,6 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
           " 分" +
           (place ? "，排行榜第 " + place + " 名！" : "！");
     $("share-ranks").dataset.message = "《進擊！葉雨彤 2 號》" + result + "一起來挑戰校園跑酷吧！";
-    setNote("ranks-note", sharedRank ? "同班同名只列最高分。" :
-      storage.available ? "" : "瀏覽器儲存不可用，成績僅保留在此頁面。");
-    const list = document.querySelector(".ranking-scroll");
-    list.scrollTop = 0;
-    const selected = rows.querySelector(".new-entry");
-    if (selected) list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2);
     if (place && !reduceMotion) {
       state.confetti = Array.from({ length: 70 }, (_, i) => ({
         x: i % 2 ? 12 : width - 12,

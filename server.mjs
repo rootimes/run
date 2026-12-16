@@ -7,6 +7,7 @@ import { dirname, extname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { maximumScore } from "./server/score.mjs";
+import rules from "./public/js/rules.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const publicDir = resolve(root, "dist");
@@ -135,12 +136,35 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
   const insert = db.prepare('INSERT INTO runs(id, owner, name, room, "start") VALUES (?, ?, ?, ?, ?)');
   const find = db.prepare('SELECT score, "start" FROM runs WHERE id = ? AND owner = ?');
   const finish = db.prepare('UPDATE runs SET score = ?, "end" = ? WHERE id = ? AND score IS NULL');
-  const ranks = db.prepare(`
-    SELECT r.id, r.name, r.room, r.score FROM runs r WHERE r.score IS NOT NULL
+  const bestRuns = `
+    FROM runs r WHERE r.score IS NOT NULL
     AND r.id = (SELECT p.id FROM runs p WHERE p.room = r.room AND p.name = r.name AND p.score IS NOT NULL
                 ORDER BY p.score DESC, p."end", p.id LIMIT 1)
-    ORDER BY r.score DESC, r."end", r.id LIMIT 10
+  `;
+  const rankOrder = 'ORDER BY r.score DESC, r."end", r.id';
+  const ranks = db.prepare(`
+    SELECT r.id, r.name, r.room, r.score ${bestRuns} ${rankOrder} LIMIT ? OFFSET ?
   `);
+  const rankCount = db.prepare(`
+    SELECT COUNT(*) AS total FROM (SELECT room, name FROM runs WHERE score IS NOT NULL GROUP BY room, name)
+  `);
+  const entryPosition = db.prepare(`
+    SELECT place FROM (SELECT r.id, ROW_NUMBER() OVER (${rankOrder}) AS place ${bestRuns}) WHERE id = ?
+  `);
+  function rankPage(params) {
+    const { rankPageSize: size } = rules;
+    const requested = params.get("page");
+    const entry = params.get("entry");
+    if (requested === null && entry === null) return ranks.all(size, 0);
+    if (requested !== null && (!/^[1-9]\d*$/.test(requested) || !Number.isSafeInteger(Number(requested))))
+      throw new RequestError(400, "頁碼必須為正整數。");
+    if (entry !== null && !uuid.test(entry)) throw new RequestError(400, "局號有誤。");
+    const pages = Math.max(1, Math.ceil(rankCount.get().total / size));
+    const place = entry && !requested ? entryPosition.get(entry)?.place : undefined;
+    const page = Math.min(pages, requested ? Number(requested) : Math.ceil((place ?? 1) / size));
+    const offset = (page - 1) * size;
+    return { page, pages, offset, entries: ranks.all(size, offset) };
+  }
   const purgeLimits = db.prepare("DELETE FROM limits WHERE window < ?");
   const purgeRuns = db.prepare('DELETE FROM runs WHERE score IS NULL AND "start" <= ?');
   let cleanedWindow = -1;
@@ -158,7 +182,7 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
     try {
       const path = req.url.split("?")[0];
       if (req.method === "GET") {
-        if (path === "/rank") return sendJson(res, 200, ranks.all());
+        if (path === "/rank") return sendJson(res, 200, rankPage(new URL(req.url, "http://localhost").searchParams));
         if (path === "/" || path === "/index.html") {
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
           return res.end(index);

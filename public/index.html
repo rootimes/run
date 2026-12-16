@@ -7,6 +7,7 @@
     <title>進擊 ! 葉雨彤 2 號♥️</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="rank.css" />
   </head>
   <body data-mode="menu">
     <img id="rush" src="assets/rush.png" hidden alt="" />
@@ -108,28 +109,35 @@
               </div>
             </section>
             <section class="panel ranking" id="ranking" aria-labelledby="ranks-title" hidden>
-              <div class="ranking-head">
-                <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">排行榜</span></h2>
-                <button id="share-ranks" type="button">分享</button>
-                <button id="close-ranks" class="quiet" type="button">返回</button>
+              <div class="rank-list">
+                <div class="ranking-head">
+                  <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">排行榜</span></h2>
+                  <button id="share-ranks" type="button">分享</button>
+                  <button id="close-ranks" class="quiet" type="button">返回</button>
+                </div>
+                <p id="ranks-note" role="status" hidden></p>
+                <div class="ranking-scroll" tabindex="0" aria-label="排行榜名次">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">名次</th>
+                        <th scope="col">名稱</th>
+                        <th scope="col">班級</th>
+                        <th scope="col">分數</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rank-rows"></tbody>
+                  </table>
+                </div>
+                <nav id="rank-pages" aria-label="排行榜分頁" hidden>
+                  <button type="button" class="quiet" id="rank-prev">上一頁</button>
+                  <span id="rank-page" aria-live="polite"></span>
+                  <button type="button" class="quiet" id="rank-next">下一頁</button>
+                </nav>
+                <button id="rank-retry" class="primary" type="button" hidden>
+                  再跑一次 <span aria-hidden="true">▶</span>
+                </button>
               </div>
-              <p id="ranks-note" role="status" hidden></p>
-              <div class="ranking-scroll" tabindex="0" aria-label="排行榜名次">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">名次</th>
-                      <th scope="col">名稱</th>
-                      <th scope="col">班級</th>
-                      <th scope="col">分數</th>
-                    </tr>
-                  </thead>
-                  <tbody id="rank-rows"></tbody>
-                </table>
-              </div>
-              <button id="rank-retry" class="primary" type="button" hidden>
-                再跑一次 <span aria-hidden="true">▶</span>
-              </button>
             </section>
           </div>
         </div>

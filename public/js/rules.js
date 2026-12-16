@@ -6,6 +6,7 @@
   const maxSpeed = 425;
   const acceleration = (maxSpeed - initialSpeed) / 30;
   const rules = Object.freeze({
+    rankPageSize: 10,
     width: 480, ground: 111, playerX: 82, pace: 1.2, fixedStep: 1 / 120,
     initialSpeed, maxSpeed, speedAt: seconds => Math.min(maxSpeed, initialSpeed + seconds * acceleration),
     pointsPerLevel: 5000,

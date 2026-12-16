@@ -3,15 +3,13 @@
 window.Runner.storage = function () {
   const storageKey = "yu-tong-runner-v1";
 
-  const rankLimit = 10;
-
   function topScores(entries) {
     const best = new Map();
     for (const entry of entries) {
       const key = JSON.stringify([entry.room, entry.name]);
       if (!best.has(key) || entry.score > best.get(key).score) best.set(key, entry);
     }
-    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, rankLimit);
+    return [...best.values()].sort((a, b) => b.score - a.score);
   }
 
   // Local player profile and rankings
