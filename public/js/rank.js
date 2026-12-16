@@ -250,19 +250,17 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   });
   function showShareDialog(title, message) {
     $("share-title").textContent = title;
+    if (/^https?:$/.test(location.protocol)) message += "\n" + location.origin + location.pathname;
     $("share-text").value = message;
     $("copy-status").textContent = "複製後，就能貼到 LINE 或其他聊天視窗。";
     $("share-dialog").showModal();
   }
   $("invite").addEventListener("click", () => {
-    showShareDialog("找朋友一起玩", "一起玩《進擊！葉雨彤 2 號》，看看誰能跑得更遠！\nhttps://yutong.wkzlife.com/");
+    showShareDialog("找朋友一起玩", "一起玩《進擊！葉雨彤 2 號》，看看誰能跑得更遠！");
   });
   $("share-ranks").addEventListener("click", () => {
     const text = $("share-ranks").dataset.message;
-    const link = /^https?:$/.test(location.protocol)
-      ? "\n" + location.origin + location.pathname
-      : "";
-    showShareDialog("分享成績", text.replace("》", "》\n").replace("！一起", "！\n一起") + link);
+    showShareDialog("分享成績", text.replace("》", "》\n").replace("！一起", "！\n一起"));
   });
   $("copy-share").addEventListener("click", async () => {
     const field = $("share-text");
