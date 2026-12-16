@@ -229,8 +229,8 @@ test("the top ten notice requires a strict crossing and fires only once per run"
   assert.doesNotMatch(notice.textContent, /進入前 10 名/);
 });
 
-test("a ranked run gets one static award even beyond page one with reduced motion", async () => {
-  const { rank } = loadRunner(["rank"], { document: { querySelector: () => ({}) } });
+function createRankView(globals = {}) {
+  const { rank } = loadRunner(["rank"], { document: { querySelector: () => ({}) }, ...globals });
   const titles = [];
   const medals = [];
   const elements = {
@@ -244,6 +244,46 @@ test("a ranked run gets one static award even beyond page one with reduced motio
     "award-title": { set textContent(value) { titles.push(value); } },
   };
   const $ = id => elements[id] ??= { addEventListener() {}, dataset: {} };
+  return { rank, $, titles, medals };
+}
+
+test("closing rankings after a rejected score only keeps the result for a possible retry", async () => {
+  for (const status of [422, 429]) {
+    let response = Response.json({ error: "Rejected" }, { status });
+    const { rank, $ } = createRankView({
+      AbortSignal,
+      fetch(path) {
+        return path === "/scores" ? response : Response.json({ page: 1, pages: 1, offset: 0, entries: [] });
+      },
+    });
+    const entry = { id: "run", score: 150 };
+    const game = { registered: true, runId: entry.id, entry, score: () => entry.score };
+    const state = { mode: "result", game };
+    const { submitResult, showRanks, closeRanks } = rank({
+      $, state, storage: {}, sharedRank: true, format: String,
+      show(mode) { state.mode = mode; }, setNote() {}, returnHome() { state.mode = "menu"; },
+    });
+    submitResult();
+    await game.submission;
+    assert.equal($("result-home").hidden, false);
+    await showRanks();
+    closeRanks();
+    assert.equal(state.mode, status === 422 ? "menu" : "result");
+    assert.equal($("resubmit").hidden, status === 422);
+    if (status === 429) {
+      response = Response.json({ id: entry.id, score: entry.score });
+      submitResult();
+      await game.submission;
+      assert.equal($("resubmit").hidden, true);
+      await showRanks();
+      closeRanks();
+      assert.equal(state.mode, "menu");
+    }
+  }
+});
+
+test("a ranked run gets one static award even beyond page one with reduced motion", async () => {
+  const { rank, $, titles, medals } = createRankView();
   const ranks = Array.from({ length: 11 }, (_, i) => ({
     id: String(i), name: "玩家" + i, room: "701", score: 100 - i,
   }));

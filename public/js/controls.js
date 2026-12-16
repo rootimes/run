@@ -1,6 +1,6 @@
 "use strict";
 
-window.Runner.controls = function ({ $, state, canvas, askPlayer, pauseRun, closeRanks, syncMusic, show, newRun, updateHud }) {
+window.Runner.controls = function ({ $, state, canvas, askPlayer, pauseRun, closeRanks, syncMusic, returnHome }) {
   // Keyboard and touch controls
   function requestJump() {
     if (state.mode === "running" && !state.game.crouching()) state.game.jumpBuffer = 0.11;
@@ -29,11 +29,8 @@ window.Runner.controls = function ({ $, state, canvas, askPlayer, pauseRun, clos
     state.game.heldDown = false;
   });
   $("start").addEventListener("click", askPlayer);
-  $("home").addEventListener("click", () => {
-    state.game = newRun();
-    updateHud();
-    show("menu");
-  });
+  $("home").addEventListener("click", returnHome);
+  $("result-home").addEventListener("click", returnHome);
   $("help-button").addEventListener("click", () => {
     if (state.mode === "running") pauseRun();
     $("policies").showModal();

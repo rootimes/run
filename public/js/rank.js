@@ -1,6 +1,6 @@
 "use strict";
 
-window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, newRun, updateHud }) {
+window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, returnHome }) {
   const { records } = storage;
 
   async function rankRequest(path, body) {
@@ -57,18 +57,20 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   }
 
   async function saveResult(run) {
+    run.canResubmit = false;
     $("resubmit").hidden = true;
+    $("result-home").hidden = true;
     $("result-board").disabled = true;
     setNote("submit-status", "正在送出成績…");
     try {
       await rankRequest("/scores", { id: run.runId, score: run.entry.score });
-      run.submitFailed = false;
       if (state.game === run) setNote("submit-status", "成績已登錄。");
     } catch (error) {
-      run.submitFailed = true;
+      run.canResubmit = ![400, 404, 409, 422].includes(error.status);
       if (state.game === run) {
         setNote("submit-status", error.status ? error.message : "未能確認送出結果，可重送這一局。");
-        $("resubmit").hidden = [400, 404, 409, 422].includes(error.status);
+        $("resubmit").hidden = !run.canResubmit;
+        $("result-home").hidden = false;
       }
     } finally {
       run.submission = null;
@@ -235,10 +237,8 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   }
 
   function closeRanks() {
-    if (state.returnFromRanks === "result" && state.game.registered && !state.game.submitFailed && !state.game.submission) {
-      state.game = newRun();
-      updateHud();
-      show("menu");
+    if (state.returnFromRanks === "result" && !state.game.canResubmit && !state.game.submission) {
+      returnHome();
     } else {
       show(state.returnFromRanks);
     }

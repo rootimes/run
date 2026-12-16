@@ -25,9 +25,9 @@
   const { art, sprites, prepareArt } = Runner.sprites($);
   const { render, updateColor } = Runner.render({ $, state, stage, canvas, reduceMotion, sprites });
   const { rankRequest, submitResult, closeRanks, trackOvertakes } = Runner.rank({
-    $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, newRun, updateHud,
+    $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, returnHome,
   });
-  Runner.controls({ $, state, canvas, askPlayer, pauseRun, closeRanks, syncMusic, show, newRun, updateHud });
+  Runner.controls({ $, state, canvas, askPlayer, pauseRun, closeRanks, syncMusic, returnHome });
 
   function updateHud() {
     const hearts = "♥".repeat(state.game.hp) + "♡".repeat(initialHp - state.game.hp);
@@ -76,6 +76,12 @@
       };
       $(targets[next]).focus({ preventScroll: true });
     }
+  }
+
+  function returnHome() {
+    state.game = newRun();
+    updateHud();
+    show("menu");
   }
 
   function askPlayer() {

@@ -103,6 +103,13 @@ button:focus-visible {
 .result {
   width: min(395px, 100%);
 }
+.result .actions {
+  flex-wrap: wrap;
+}
+.result .actions:has(#resubmit:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
 .result button:focus-visible {
   outline: none;
   border-color: #3979cb;
