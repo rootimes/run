@@ -2,6 +2,7 @@
 
 window.Runner.audio = function ({ $, state, storage }) {
   const { records, persist } = storage;
+  const { initialSpeed, maxSpeed } = window.Runner.rules;
 
   // Reuse the same player across scenes so a single user gesture enables music on mobile.
   const music = $("music");
@@ -65,6 +66,13 @@ window.Runner.audio = function ({ $, state, storage }) {
     }
   }
 
+  function runningTempo() {
+    if (state.game.fever > 0) return 1.35;
+    const progress = (state.game.runSpeed() - initialSpeed) / (maxSpeed - initialSpeed);
+    // Avoid resetting the audio time-stretcher on every animation frame.
+    return Math.round(1080 + progress * 170) / 1000;
+  }
+
   function syncMusic() {
     const enabled = !records.musicMuted;
     if (records.musicMuted || document.hidden || state.mode !== "running") stopCombo();
@@ -81,7 +89,7 @@ window.Runner.audio = function ({ $, state, storage }) {
     if (currentTrack !== track) {
       currentTrack = track;
       music.src = $(track).src;
-      music.playbackRate = 1;
+      music.playbackRate = state.mode === "running" ? runningTempo() : 1;
     }
     if (music.paused) {
       music.play().catch(error => {
@@ -114,11 +122,11 @@ window.Runner.audio = function ({ $, state, storage }) {
 
   function updateMusicTempo(dt) {
     if (music.paused || currentTrack !== "flowerbed-fields") return;
-    const target = state.game.fever > 0 ? 1.12 : 1;
+    const target = runningTempo();
     const rate = music.playbackRate;
     if (rate === target) return;
-    // Ease into and out of FEVER over 0.4 seconds without seeking or reloading.
-    const change = dt * 0.3;
+    // Smooth out sudden changes after a collision or a FEVER transition.
+    const change = dt * 0.6;
     music.playbackRate = rate < target ? Math.min(target, rate + change) : Math.max(target, rate - change);
   }
 

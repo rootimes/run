@@ -173,6 +173,36 @@ test("running accelerates without obstacles or points and only a wall resets the
   assert.equal(game.runSpeed(100), rules.maxSpeed);
 });
 
+test("running music follows speed, eases after hits and FEVER, and resets on the menu", () => {
+  const { audio, rules } = loadRunner(["audio"], { document: { addEventListener() {} } });
+  const player = { paused: false };
+  const button = { setAttribute() {}, toggleAttribute() {}, addEventListener() {} };
+  const $ = id => id === "music" ? player : id === "music-toggle" ? button : { src: id };
+  let seconds = 0;
+  const state = { mode: "running", game: { runSpeed: () => rules.speedAt(seconds), fever: 0 } };
+  const { syncMusic, updateMusicTempo } = audio({ $, state, storage: { records: {} } });
+  syncMusic();
+  assert.equal(player.playbackRate, 1.08);
+  assert.equal(player.preservesPitch, true);
+  seconds = 15;
+  updateMusicTempo(0.5);
+  assert.equal(player.playbackRate, 1.165);
+  seconds = 30;
+  updateMusicTempo(0.5);
+  assert.equal(player.playbackRate, 1.25);
+  state.game.fever = rules.feverDuration;
+  updateMusicTempo(0.5);
+  assert.equal(player.playbackRate, 1.35);
+  state.game.fever = seconds = 0;
+  updateMusicTempo(0.05);
+  assert.ok(player.playbackRate > 1.08 && player.playbackRate < 1.35);
+  updateMusicTempo(0.5);
+  assert.equal(player.playbackRate, 1.08);
+  state.mode = "menu";
+  syncMusic();
+  assert.equal(player.playbackRate, 1);
+});
+
 test("vending machines appear at regular distances and restore one heart up to the cap", () => {
   const { rules, newRun } = createSimulation();
   const interval = 15000;

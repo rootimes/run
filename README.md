@@ -93,4 +93,4 @@ sudo systemctl restart yu-tong-runner
 以下曲目皆以 [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hant) 釋出，遊戲使用的 MP3 存在 `public/assets/music/`，已調整音量及剪輯長度。
 
 - 首頁、結算與排行榜共用 TinyWorlds 的 [Happy Adventure](https://opengameart.org/content/happy-adventure-loop)。
-- 跑酷時循環播放 Zane Little Music 的 [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop)。戴上耳機進入 FEVER 時，原曲逐漸加快 12%，結束後平滑恢復原速。
+- 跑酷時循環播放 Zane Little Music 的 [Flowerbed Fields](https://opengameart.org/content/flowerbed-fields-loop)。播放速度隨跑速從 1.08 倍加快至 1.25 倍，進入 FEVER 時加快至 1.35 倍，結束後回到當下跑速對應的節奏。播放時保留原曲音高。
