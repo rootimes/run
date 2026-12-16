@@ -984,7 +984,7 @@ body:not([data-mode="menu"]) #help-button {
 }
 .field {
   height: min(
-    25cqw,
+    max(25cqw, 180px),
     calc(var(--short) - var(--hud-height) - var(--controls-height) - 8px)
   );
 }
@@ -999,7 +999,8 @@ body:not([data-mode="menu"]) #help-button {
   color: #234471;
   padding: 4px 0 8px;
 }
-@media (orientation: portrait) {
+/* Narrow desktop windows stay upright, even in split screen. */
+@media (orientation: portrait) and (pointer: coarse) and (hover: none) {
   body:not([data-mode="menu"]) .machine {
     position: absolute;
     top: 50dvh;
@@ -1086,7 +1087,7 @@ body:not([data-mode="menu"]) #help-button {
 }
 
 /* Phones use the same landscape stage in both orientations. */
-@media (max-height: 600px), (orientation: portrait) and (max-width: 600px), (pointer: coarse) {
+@media (pointer: coarse) and (hover: none) {
   body:not([data-mode="menu"]) .machine {
     --hud-height: 48px;
     --controls-height: 64px;
