@@ -12,6 +12,17 @@
 
 遊戲的對局與限流紀錄共用 `data/yu-tong-runner.sqlite`。若此檔案尚未建立，服務會依序尋找並沿用舊版的 `longgang-runner.sqlite`、`rank.sqlite` 或 `leaderboard.sqlite`。可用 `RUNNER_DB` 指定其他資料庫路徑。部署時請使用持久化磁碟。
 
+## 程式結構
+
+- `public/js/main.js` 負責畫面切換、開局、結算及主迴圈。
+- `public/js/rules.js` 提供遊戲共用的速度、碰撞間距與計分參數。
+- `public/js/simulation.js` 與 `obstacles.js` 負責每局物理、碰撞、道具、難度及計分。
+- `public/js/render.js` 和 `sprites.js` 負責畫布繪製與素材初始化。
+- `public/js/controls.js`、`audio.js`、`rank.js`、`storage.js` 分別管理操作、音訊、排行榜與本機紀錄。
+- `server.mjs` 負責 HTTP、SQLite 和限流。
+
+瀏覽器透過 `window.Runner` 註冊各功能，讓直接開啟 HTML 和 Vite 建置共用同一份程式。新增模組時需在 `public/index.html` 的 `main.js` 前加入對應的 defer script。
+
 ## 在 Ubuntu 上用 Caddy 部署
 
 一台 AWS Lightsail 或 EC2 即可。Caddy 提供圖片、音樂、JavaScript 和 CSS，並將首頁、`/runs`、`/scores`、`/rank` 轉給 Node.js。首頁經過 Node.js 才會啟用共用排行榜。

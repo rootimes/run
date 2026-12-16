@@ -1,0 +1,200 @@
+"use strict";
+
+window.Runner.obstacles = function (game) {
+  const { ground, width, playerX, pace, maxSpeed, speedAt, wallTravel, minItemGap,
+    vendingInterval, wallSpacing } = window.Runner.rules;
+
+  const movingWallGapSeconds = 1.15;
+
+  const range = (min, max) => min + Math.random() * (max - min);
+
+  // Obstacle placement and pickup spacing
+  function chooseItem() {
+    if (game.itemIndex++ === 0) return "white";
+    const roll = Math.random();
+    if (roll < 0.04) {
+      if (
+        game.fever ||
+        game.headphonesDue !== null ||
+        game.objects.some((item) => item.type === "headphones")
+      )
+        return "white";
+      return "headphones";
+    }
+    if (roll < 0.09) {
+      if (game.armor || game.objects.some((item) => item.type === "uniform")) return "white";
+      return "uniform";
+    }
+    return roll < 0.29 ? "black" : "white";
+  }
+
+  // Reserve a clear stretch of road around each fixed pickup.
+  function vendingOffset(x) {
+    const index = Math.max(1, Math.round((x - playerX) / vendingInterval));
+    return x - (playerX + index * vendingInterval);
+  }
+
+  function addHeadphones(x) {
+    const blocked = game.objects.find((item) => item.hanging && Math.abs(x - item.x) < 65);
+    if (blocked) x = blocked.x - 66;
+    game.objects.push({ type: "headphones", x, y: ground - 82, w: 24, h: 18 });
+  }
+
+  function spawn() {
+    const edge = game.distance + width + 12;
+    const difficulty = Math.min(1, game.elapsed / 80);
+    // Each milestone increases pressure, with smaller steps near the jump timing limit.
+    const pressure = game.level / (game.level + 2);
+    while (game.nextVending <= edge) {
+      game.objects.push({ type: "vending", x: game.nextVending, y: ground - 39, w: 22, h: 39 });
+      game.nextVending += vendingInterval;
+    }
+    // Plan the next wall before placing airborne pickups near the screen edge.
+    while (game.nextBrick <= edge + 90) {
+      const offset = vendingOffset(game.nextBrick);
+      if (Math.abs(offset) < 115) {
+        game.nextBrick += 116 - offset;
+        continue;
+      }
+      if (!game.movingWallDue && game.elapsed >= game.nextChallenge) {
+        const finalStage = game.level > 0 || game.elapsed >= 165;
+        const paired = finalStage || game.elapsed >= 105;
+        const topSpeed = maxSpeed * pace;
+        // Alternate double jumps with a slide on either side of a high jump.
+        const combo = finalStage ? game.pattern % 3 : 0;
+        const separation = topSpeed * (combo ? 1.16 : finalStage ? 0.99 : 1.06);
+        const secondOffset = vendingOffset(game.nextBrick + separation);
+        if (paired && Math.abs(secondOffset) < 115) {
+          game.nextBrick += 116 - secondOffset;
+          continue;
+        }
+        const addWall = (w, h, hanging = false) => {
+          game.lastWallEnd = game.nextBrick + w;
+          game.objects.push({
+            type: "brick",
+            x: game.nextBrick,
+            y: ground - h - (hanging ? 38 : 0),
+            w,
+            h,
+            hanging,
+            challenge: true,
+          });
+        };
+        if (combo === 1) addWall(36, 20, true);
+        else addWall(finalStage ? 42 : paired ? 38 : 34, finalStage ? 51 : paired ? 49 : 46);
+        if (paired) {
+          // A full jump takes 0.85 s, leaving a short landing window before takeoff.
+          game.nextBrick += separation;
+          if (combo === 2) addWall(36, 20, true);
+          else addWall(finalStage ? 34 : 26, finalStage ? 46 : 40);
+        }
+        if (finalStage) game.pattern++;
+        game.nextBrick += topSpeed * 1.32;
+        game.nextChallenge = game.elapsed + (finalStage ? 6 - pressure * 3 : 8);
+        continue;
+      }
+      const levels = game.elapsed < 12 ? [16] : game.elapsed < 34 ? [16, 27] : [16, 27, 40];
+      const hanging = !game.movingWallDue && game.elapsed > 9 && Math.random() < 0.25;
+      const moving = game.movingWallDue || (!hanging && game.level > 0 && Math.random() < 0.12 + pressure * 0.4);
+      // Introduce horizontal walls at 10,000, then choose one axis per moving wall.
+      const horizontal = moving && game.level >= 2 &&
+        ((game.level === 2 && game.movingWallDue) || Math.random() < 0.5);
+      game.movingWallDue = false;
+      const h = moving ? 16 : hanging ? 20 : levels[Math.floor(Math.random() * levels.length)];
+      const w = moving || h === 40 ? 24 : range(19, 30);
+      const travel = horizontal ? wallTravel : 0;
+      const arrivalSpeed = speedAt(game.elapsed + 4);
+      const gap = movingWallGapSeconds * arrivalSpeed * pace * (1 + game.speedBoost);
+      if (moving) {
+        // Reserve the whole horizontal swing, including when both walls move.
+        game.nextBrick = Math.max(game.nextBrick, game.lastWallEnd + gap + travel);
+        const shiftedOffset = vendingOffset(game.nextBrick);
+        if (Math.abs(shiftedOffset) < 115 + travel) game.nextBrick += 116 + travel - shiftedOffset;
+      }
+      game.objects.push({
+        type: "brick",
+        x: game.nextBrick,
+        y: ground - h - (hanging ? 38 : 0),
+        w,
+        h,
+        hanging,
+        liftRate: moving && !horizontal ? 3 + pressure * 3 : 0,
+        travel,
+      });
+      game.lastWallEnd = game.nextBrick + w + travel;
+      const spacing = wallSpacing(difficulty, pressure) + range(0, 0.22);
+      game.nextBrick = moving ? game.lastWallEnd + gap : game.nextBrick + arrivalSpeed * spacing;
+    }
+    if (game.headphonesDue !== null && game.elapsed >= game.headphonesDue) {
+      addHeadphones(game.distance + width - 2);
+      game.headphonesDue = null;
+      game.nextItem = Math.max(game.nextItem, edge + 72);
+    }
+    while (game.nextItem <= edge) {
+      // Leave an open lane for the pair due to enter after FEVER.
+      if (game.headphonesDue !== null && game.headphonesDue - game.elapsed < 0.42) break;
+      let type = chooseItem();
+      if (type === "headphones") {
+        addHeadphones(game.nextItem);
+        game.nextItem += range(minItemGap, 195);
+        continue;
+      }
+      const air = type === "white" || type === "black";
+      const size = 22;
+      const y = air ? ground - range(73, 89) : ground - size;
+      const conflicts = game.objects.find(
+        (item) =>
+          item.type === "brick" &&
+          game.nextItem + 38 > item.x - (item.travel || 0) &&
+          game.nextItem < item.x + item.w + 8 + (item.travel || 0),
+      );
+      if (conflicts && (!air || conflicts.hanging)) {
+        game.nextItem = conflicts.x + conflicts.w + (conflicts.travel || 0) + 12;
+      }
+      if (
+        type === "black" &&
+        game.objects.some(
+          (item) =>
+            item.type === "brick" &&
+            !item.hanging &&
+            game.nextItem > item.x - 85 - (item.travel || 0) &&
+            game.nextItem < item.x + item.w + 65 + (item.travel || 0),
+        )
+      )
+        type = "white";
+      if (!air && Math.abs(vendingOffset(game.nextItem)) < 48) {
+        game.nextItem += range(minItemGap, 195);
+        continue;
+      }
+      game.objects.push({ type, x: game.nextItem, y, w: 22, h: size });
+      game.nextItem += range(minItemGap, 195);
+    }
+  }
+
+  function itemX(item) {
+    const x = item.x - game.distance;
+    if (!item.travel) return x;
+    // Narrow the swing near the runner to preserve landing space between walls.
+    const approach = Math.max(0, Math.min(1, (x - playerX - 40) / 100));
+    const amplitude = 8 + (item.travel - 8) * approach;
+    return x + amplitude * Math.sin(game.elapsed * 10 + item.x * 0.04);
+  }
+
+  function itemY(item) {
+    if (item.liftRate) {
+      if (item.passY !== undefined) return item.passY;
+      // Leave room above the full running sprite, including its stride.
+      const wave = Math.sin(game.elapsed * item.liftRate + item.x * 0.08);
+      return item.y - Math.min(56, 36 * (1 + wave));
+    }
+    if (item.type === "headphones") {
+      return item.y + Math.sin(game.elapsed * pace * 3.4 + item.x * 0.08) * 11;
+    }
+    if (item.type === "white" || item.type === "black") {
+      return item.y + Math.sin(game.elapsed * pace * 5 + item.x * 0.08) * 5;
+    }
+    return item.y;
+  }
+
+  return { spawn, itemX, itemY };
+};
