@@ -245,6 +245,25 @@ test("local rankings merge equivalent saved profiles and keep each class's best 
   assert.equal(records.ranks[0].room, "701");
 });
 
+test("blocked local storage is reported before the first save", () => {
+  const { storage } = loadRunner(["storage"], {
+    localStorage: { getItem() { throw new Error("Storage disabled"); } },
+  });
+  assert.equal(storage().available, false);
+});
+
+test("read-only storage still loads the previous best score", () => {
+  const { storage } = loadRunner(["storage"], {
+    localStorage: {
+      getItem: () => JSON.stringify({ best: 500 }),
+      setItem() { throw new Error("Quota exceeded"); },
+    },
+  });
+  const { records, available } = storage();
+  assert.equal(available, false);
+  assert.equal(records.best, 500);
+});
+
 function createRankView(globals = {}) {
   const { rank } = loadRunner(["rank"], { document: { querySelector: () => ({}) }, ...globals });
   const titles = [];

@@ -89,7 +89,9 @@
     if ($("start").dataset.failed) return location.reload();
     $("player-name").value = records.name;
     $("player-class").value = records.room;
-    $("player-note").hidden = storage.available;
+    setNote("player-note", storage.available ? "" : sharedRank
+      ? "此瀏覽器無法保存本機紀錄。伺服器仍會儲存姓名、班級與成功送出的成績。"
+      : "此瀏覽器無法儲存新資料。本次報到資訊與成績只會保留到重新整理或關閉頁面。");
     setNote("start-status", "");
     $("player-dialog").showModal();
     $(!records.name ? "player-name" : !records.room ? "player-class" : "confirm-player").focus();

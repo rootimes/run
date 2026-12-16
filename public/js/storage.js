@@ -3,6 +3,7 @@
 window.Runner.storage = function () {
   const storageKey = "yu-tong-runner-v1";
   const { normalizeProfileField } = window.Runner.rules;
+  let storageAvailable = true;
 
   function topScores(entries) {
     const best = new Map();
@@ -17,10 +18,18 @@ window.Runner.storage = function () {
 
   // Local player profile and rankings
   function readLocal() {
+    let raw = null;
     try {
-      const stored = JSON.parse(
-        localStorage.getItem(storageKey) ?? localStorage.getItem("longgang-pixel-runner-v1"),
-      );
+      raw = localStorage.getItem(storageKey) ?? localStorage.getItem("longgang-pixel-runner-v1");
+      // Some browsers allow reading saved scores but block new writes.
+      const probe = storageKey + "-probe";
+      localStorage.setItem(probe, "1");
+      localStorage.removeItem(probe);
+    } catch {
+      storageAvailable = false;
+    }
+    try {
+      const stored = JSON.parse(raw);
       const ranks = Array.isArray(stored?.ranks)
         ? stored.ranks.filter(
             (entry) =>
@@ -46,11 +55,11 @@ window.Runner.storage = function () {
   }
 
   const records = readLocal();
-  let storageAvailable = true;
 
   function persist() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(records));
+      storageAvailable = true;
     } catch {
       storageAvailable = false;
     }
