@@ -12,20 +12,19 @@ window.Runner.obstacles = function (game) {
   function chooseItem() {
     if (game.itemIndex++ === 0) return "white";
     const roll = Math.random();
-    if (roll < 0.04) {
+    if (roll < 0.02) {
       if (
         game.fever ||
-        game.headphonesDue !== null ||
         game.objects.some((item) => item.type === "headphones")
       )
         return "white";
       return "headphones";
     }
-    if (roll < 0.09) {
+    if (roll < 0.07) {
       if (game.armor || game.objects.some((item) => item.type === "uniform")) return "white";
       return "uniform";
     }
-    return roll < 0.29 ? "black" : "white";
+    return roll < 0.27 ? "black" : "white";
   }
 
   // Reserve a clear stretch of road around each fixed pickup.
@@ -125,14 +124,7 @@ window.Runner.obstacles = function (game) {
       const spacing = wallSpacing(difficulty, pressure) + range(0, 0.22);
       game.nextBrick = moving ? game.lastWallEnd + gap : game.nextBrick + arrivalSpeed * spacing;
     }
-    if (game.headphonesDue !== null && game.elapsed >= game.headphonesDue) {
-      addHeadphones(game.distance + width - 2);
-      game.headphonesDue = null;
-      game.nextItem = Math.max(game.nextItem, edge + 72);
-    }
     while (game.nextItem <= edge) {
-      // Leave an open lane for the pair due to enter after FEVER.
-      if (game.headphonesDue !== null && game.headphonesDue - game.elapsed < 0.42) break;
       let type = chooseItem();
       if (type === "headphones") {
         addHeadphones(game.nextItem);

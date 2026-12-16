@@ -2,7 +2,7 @@
 
 window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }) {
   const { ground, playerX, pace, speedAt, pointsPerLevel, firstWall, firstItem,
-    vendingInterval, bubblePoints, wallPoints, feverMultiplier, comboBonus,
+    vendingInterval, bubblePoints, wallPoints, feverMultiplier, feverDuration, comboBonus,
     initialHp, hitGuard, frontReach, distancePerPoint, slideHeight } = window.Runner.rules;
 
   const gravity = 460;
@@ -53,7 +53,6 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       itemIndex: 0,
       objects: [],
       nextVending: playerX + vendingInterval,
-      headphonesDue: null,
       sparks: [],
       notices: [],
       registered: false,
@@ -154,8 +153,8 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
           }
           break;
         case "headphones":
-          game.fever = 8;
-          feedback("FEVER！速度加倍");
+          game.fever = feverDuration;
+          feedback("FEVER！跑速提升 50%");
           break;
         case "uniform":
           feedback(game.armor ? "已持有護甲" : "星星護體，可擋一次碰撞");
@@ -184,9 +183,9 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       }
       game.guard = Math.max(0, game.guard - dt);
       if (game.fever > 0) {
-        game.fever = Math.max(0, game.fever - dt);
-        if (game.fever === 0) {
-          game.headphonesDue = game.elapsed + 0.48;
+        game.fever -= dt;
+        if (game.fever < 1e-9) {
+          game.fever = 0;
           game.guard = Math.max(game.guard, 0.85);
           feedback("FEVER 結束，短暫保護中");
         }

@@ -173,6 +173,71 @@ test("running accelerates without obstacles or points and only a wall resets the
   assert.equal(game.runSpeed(100), rules.maxSpeed);
 });
 
+test("vending machines appear at regular distances and restore one heart up to the cap", () => {
+  const { rules, newRun } = createSimulation();
+  const interval = 15000;
+  const game = newRun();
+  game.nextBrick = game.nextItem = Infinity;
+  game.hp = 1;
+  const stops = [];
+  while (game.distance < 3 * interval + 100) {
+    const machine = game.objects.find(item => item.type === "vending");
+    game.step(rules.fixedStep);
+    if (machine?.used) stops.push([machine.x - rules.playerX, game.hp]);
+  }
+  assert.deepEqual(stops, [[interval, 2], [2 * interval, 3], [3 * interval, 3]]);
+});
+
+test("picking up headphones starts exactly five seconds of FEVER", () => {
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
+  game.nextBrick = game.nextItem = game.nextVending = Infinity;
+  game.objects.push({ type: "headphones", x: rules.playerX, y: rules.ground - 30, w: 24, h: 18 });
+  game.step(rules.fixedStep);
+  assert.equal(game.fever, 5);
+  for (let tick = 1; tick < 5 / rules.fixedStep; tick++) game.step(rules.fixedStep);
+  assert.ok(game.fever > 0);
+  game.step(rules.fixedStep);
+  assert.equal(game.fever, 0);
+  assert.ok(game.guard > 0);
+});
+
+test("FEVER adds 50 percent to current speed and smashing walls keeps the streak", () => {
+  const { rules, newRun } = createSimulation();
+  for (const elapsed of [0, 15, 30]) {
+    const game = newRun();
+    game.nextBrick = game.nextItem = game.nextVending = Infinity;
+    game.elapsed = elapsed;
+    game.fever = rules.feverDuration;
+    game.objects.push({ type: "brick", x: rules.playerX, y: rules.ground - 16, w: 24, h: 16 });
+    for (const multiplier of [1.5, 1.5, 1]) {
+      if (multiplier === 1) game.fever = rules.fixedStep;
+      const before = game.distance;
+      game.step(rules.fixedStep);
+      const expected = rules.speedAt(game.elapsed) * rules.pace * rules.fixedStep * multiplier;
+      assert.ok(Math.abs(game.distance - before - expected) < 1e-8);
+    }
+    assert.equal(game.lastWallHit, 0);
+    assert.equal(game.bonus, rules.wallPoints);
+    assert.equal(game.hp, rules.initialHp);
+  }
+});
+
+test("headphones use a two percent roll and are not granted automatically after FEVER", () => {
+  for (const roll of [0.019, 0.02]) {
+    const { newRun, rules } = createSimulation(roll);
+    const game = newRun();
+    game.nextBrick = Infinity;
+    game.step(rules.fixedStep);
+    assert.equal(game.objects.some(item => item.type === "headphones"), roll < 0.02);
+  }
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
+  game.fever = rules.fixedStep;
+  for (let tick = 0; tick < 100; tick++) game.step(rules.fixedStep);
+  assert.ok(!game.objects.some(item => item.type === "headphones"));
+});
+
 test("a low-scoring first minute previews both wall types without raising the level", () => {
   const { rules, newRun } = createSimulation();
   const game = newRun();
@@ -252,7 +317,7 @@ test("the score bound covers accelerated play with uninterrupted FEVER and combo
   const game = newRun();
   // Stress the bound by granting continuous protection and collecting every white bubble.
   for (let frame = 0; frame < 180 / rules.fixedStep; frame++) {
-    if (game.elapsed >= 2) game.fever = 8;
+    if (game.elapsed >= 2) game.fever = rules.feverDuration;
     for (const item of game.objects) {
       if (item.type === "white") item.y = rules.ground - item.h;
     }
