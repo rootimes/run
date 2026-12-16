@@ -104,8 +104,13 @@
     if ($("confirm-player").disabled) return;
     for (const id of ["player-name", "player-class"]) {
       const input = $(id);
-      input.value = input.value.trim();
+      input.value = Runner.rules.normalizeProfileField(input.value);
       if (!input.reportValidity()) return;
+      if (input.value.length > input.maxLength) {
+        setNote("start-status", "姓名限 16 個字，班級限 10 個字。");
+        input.focus();
+        return;
+      }
     }
     const name = $("player-name").value;
     const room = $("player-class").value;

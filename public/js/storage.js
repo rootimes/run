@@ -2,12 +2,15 @@
 
 window.Runner.storage = function () {
   const storageKey = "yu-tong-runner-v1";
+  const { normalizeProfileField } = window.Runner.rules;
 
   function topScores(entries) {
     const best = new Map();
     for (const entry of entries) {
-      const key = JSON.stringify([entry.room, entry.name]);
-      if (!best.has(key) || entry.score > best.get(key).score) best.set(key, entry);
+      const name = normalizeProfileField(entry.name);
+      const room = normalizeProfileField(entry.room);
+      const key = JSON.stringify([room, name]);
+      if (!best.has(key) || entry.score > best.get(key).score) best.set(key, { ...entry, name, room });
     }
     return [...best.values()].sort((a, b) => b.score - a.score);
   }
@@ -31,8 +34,8 @@ window.Runner.storage = function () {
         : [];
       return {
         best: Number.isSafeInteger(stored?.best) && stored.best >= 0 ? stored.best : 0,
-        name: typeof stored?.name === "string" ? stored.name.slice(0, 16) : "",
-        room: typeof stored?.room === "string" ? stored.room.slice(0, 10) : "",
+        name: normalizeProfileField(stored?.name).slice(0, 16),
+        room: normalizeProfileField(stored?.room).slice(0, 10),
         musicMuted: stored?.musicMuted === true,
         lastRun: stored?.lastRun ?? null,
         ranks: topScores(ranks),

@@ -79,7 +79,7 @@ async function readJson(req) {
 }
 
 function profileField(value, maxLength) {
-  const text = typeof value === "string" ? value.normalize("NFKC").trim() : "";
+  const text = rules.normalizeProfileField(value);
   if (!text || text.length > maxLength || /[\u0000-\u001f\u007f]/u.test(text))
     throw new RequestError(400, "請確認姓名與班級的格式。");
   return text;

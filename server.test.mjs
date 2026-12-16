@@ -229,6 +229,22 @@ test("the top ten notice requires a strict crossing and fires only once per run"
   assert.doesNotMatch(notice.textContent, /進入前 10 名/);
 });
 
+test("local rankings merge equivalent saved profiles and keep each class's best entry", () => {
+  const ranks = [
+    { id: "old", name: "A同學", room: "701", score: 10 },
+    { id: "best", name: " Ａ同學 ", room: "７０１ ", score: 30 },
+    { id: "other", name: "A同學", room: "702", score: 20 },
+  ];
+  const { storage } = loadRunner(["storage"], {
+    localStorage: { getItem: () => JSON.stringify({ ranks }), setItem() {}, removeItem() {} },
+  });
+  const { records, available } = storage();
+  assert.equal(available, true);
+  assert.deepEqual(Array.from(records.ranks, entry => entry.id), ["best", "other"]);
+  assert.equal(records.ranks[0].name, "A同學");
+  assert.equal(records.ranks[0].room, "701");
+});
+
 function createRankView(globals = {}) {
   const { rank } = loadRunner(["rank"], { document: { querySelector: () => ({}) }, ...globals });
   const titles = [];
