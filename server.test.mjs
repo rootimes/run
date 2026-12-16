@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createGameServer } from "./server.mjs";
+import { maximumScore } from "./server/score.mjs";
 
 async function openBoard(t, dbFile = ":memory:", options) {
   let time = Date.UTC(2026, 0, 1);
@@ -113,6 +115,58 @@ for (const [start, end] of [["started", "finished"], ["Start_at", "End_at"]]) {
     t => checkTimeMigration(t, start, end));
 }
 
+test("the server rejects early finishes and impossible scores without ranking them", async t => {
+  const board = await openBoard(t);
+  const run = await board.start("測試");
+  board.advance(2);
+  assert.equal((await board.score(run, 0)).status, 422);
+  board.advance(8);
+  const upper = maximumScore(10);
+  assert.ok(upper > 100 && upper < 10000);
+  const bogus = await board.post("/scores", { id: run.id, score: upper + 1, elapsed: 86400 }, run.cookie);
+  assert.equal(bogus.status, 422);
+  assert.deepEqual(await board.ranks(), []);
+  assert.equal((await board.score(run, upper)).status, 201);
+  assert.equal((await board.score(run, upper)).status, 200);
+  assert.equal((await board.score(run, upper + 1)).status, 409);
+  assert.equal((await board.ranks())[0].score, upper);
+});
+
+test("the score bound covers accelerated play with uninterrupted FEVER and combos", () => {
+  const context = createContext({ window: {} });
+  runInContext("Math.random = () => 0.6", context);
+  for (const file of ["rules", "obstacles", "simulation"]) {
+    const source = readFileSync(new URL("./public/js/" + file + ".js", import.meta.url), "utf8");
+    runInContext(source, context, { filename: file + ".js" });
+  }
+  const { rules, simulation } = context.window.Runner;
+  const game = simulation({ feedback() {}, setHint() {}, format: String, reduceMotion: true }).newRun();
+  // Stress the bound by granting continuous protection and collecting every white bubble.
+  for (let frame = 0; frame < 180 / rules.fixedStep; frame++) {
+    if (game.elapsed >= 2) game.fever = 8;
+    for (const item of game.objects) {
+      if (item.type === "white") item.y = rules.ground - item.h;
+    }
+    game.step(rules.fixedStep);
+    if (game.elapsed >= 3) assert.ok(game.score() <= maximumScore(Math.floor(game.elapsed)));
+  }
+  assert.ok(game.score() > 50000);
+  assert.ok(game.bestCombo > 100);
+  assert.ok(game.speedBoost > 0);
+});
+
+test("long runs allow high scores while expired pending runs stay invalid", async t => {
+  const board = await openBoard(t);
+  const run = await board.start("長跑");
+  const expired = await board.start("過期");
+  board.advance(300);
+  assert.equal((await board.score(run, Number.MAX_SAFE_INTEGER)).status, 422);
+  assert.equal((await board.score(run, 50000)).status, 201);
+  board.advance(86400);
+  assert.equal((await board.score(expired, 1)).status, 404);
+  assert.equal((await board.score(run, 50000)).status, 200);
+});
+
 test("concurrent retries, ownership, conflicting scores and persistence", async t => {
   const dir = mkdtempSync(join(tmpdir(), "runner-test-"));
   try {
@@ -120,6 +174,7 @@ test("concurrent retries, ownership, conflicting scores and persistence", async 
     const board = await openBoard(t, file);
     const run = await board.start("小明");
     const other = await board.start("小美");
+    board.advance(10);
     assert.equal((await board.score({ ...run, cookie: other.cookie }, 90)).status, 404);
     const responses = await Promise.all(Array.from({ length: 12 }, () => board.score(run, 75)));
     assert.equal(responses.filter(r => r.status === 201).length, 1);
@@ -136,9 +191,14 @@ test("concurrent retries, ownership, conflicting scores and persistence", async 
 
 test("GET /rank shows ten distinct profiles, keeping each best score", async t => {
   const board = await openBoard(t);
-  for (const score of [90, 21, 100]) await board.score(await board.start("阿文"), score);
-  await board.score(await board.start("阿文", undefined, "702"), 99);
-  for (let i = 0; i < 10; i++) await board.score(await board.start("玩家" + i), i);
+  async function finish(name, score, room) {
+    const run = await board.start(name, undefined, room);
+    board.advance(10);
+    assert.equal((await board.score(run, score)).status, 201);
+  }
+  for (const score of [90, 21, 100]) await finish("阿文", score);
+  await finish("阿文", 99, "702");
+  for (let i = 0; i < 10; i++) await finish("玩家" + i, i);
   const ranks = await board.ranks();
   assert.equal(ranks.length, 10);
   assert.deepEqual(ranks.map(row => row.score), [100, 99, 9, 8, 7, 6, 5, 4, 3, 2]);
@@ -152,6 +212,7 @@ test("start and finish quotas are separate, retries remain safe, the next minute
   const blockedStart = await board.post("/runs", { name: "改名", room: "702" }, first.cookie);
   assert.equal(blockedStart.status, 429);
   assert.equal(blockedStart.headers.get("retry-after"), "60");
+  board.advance(10);
   for (const run of runs) assert.equal((await board.score(run, 15)).status, 201);
   assert.equal((await board.score(first, 30)).status, 429);
   assert.equal((await board.score(runs[0], 15)).status, 200);

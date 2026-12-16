@@ -39,7 +39,7 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
       run.submitFailed = true;
       if (state.game === run) {
         setNote("submit-status", error.status ? error.message : "未能確認送出結果，可重送這一局。");
-        $("resubmit").hidden = [400, 404, 409].includes(error.status);
+        $("resubmit").hidden = [400, 404, 409, 422].includes(error.status);
       }
     } finally {
       run.submission = null;

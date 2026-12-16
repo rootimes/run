@@ -1,5 +1,6 @@
 "use strict";
 
+// Shared by the browser (including file://) and the Node score validator.
 (() => {
   const maxSpeed = 214;
   const maxBoost = 0.25;
@@ -14,5 +15,6 @@
     bubblePoints: 50, wallPoints: 100, feverMultiplier: 2,
     comboBonus: group => Math.min(200, 50 + 50 * group),
   });
-  window.Runner = { rules };
+  if (typeof window === "undefined") module.exports = rules;
+  else window.Runner = { rules };
 })();

@@ -6,6 +6,7 @@ import { isIP } from "node:net";
 import { dirname, extname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { maximumScore } from "./server/score.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const publicDir = resolve(root, "dist");
@@ -209,6 +210,8 @@ export function createGameServer(dbFile, clock = Date.now, { trustProxy = false 
           throw new RequestError(409, "這一局已經結算。");
         status = run.score === null ? 201 : 200;
         if (run.score === null) {
+          if (body.score > maximumScore(received - run.start))
+            throw new RequestError(422, "成績與遊玩時間不符，本局未列入排行榜。");
           limit(owner, "finish", 8, now, res);
           finish.run(body.score, now, body.id);
         }

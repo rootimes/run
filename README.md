@@ -15,11 +15,11 @@
 ## 程式結構
 
 - `public/js/main.js` 負責畫面切換、開局、結算及主迴圈。
-- `public/js/rules.js` 提供遊戲共用的速度、碰撞間距與計分參數。
+- `public/js/rules.js` 提供前後端共用的速度、碰撞間距與計分參數。
 - `public/js/simulation.js` 與 `obstacles.js` 負責每局物理、碰撞、道具、難度及計分。
 - `public/js/render.js` 和 `sprites.js` 負責畫布繪製與素材初始化。
 - `public/js/controls.js`、`audio.js`、`rank.js`、`storage.js` 分別管理操作、音訊、排行榜與本機紀錄。
-- `server.mjs` 負責 HTTP、SQLite 和限流。
+- `server.mjs` 負責 HTTP、SQLite 和限流，`server/score.mjs` 依伺服器記錄的遊玩時間驗證成績。
 
 瀏覽器透過 `window.Runner` 註冊各功能，讓直接開啟 HTML 和 Vite 建置共用同一份程式。新增模組時需在 `public/index.html` 的 `main.js` 前加入對應的 defer script。
 
@@ -36,8 +36,10 @@ DOMAIN=run.example.com
 sudo apt update
 sudo apt install caddy
 npm ci --include=dev && npm run build
-sudo install -d /opt/yu-tong-runner
+sudo install -d /opt/yu-tong-runner/server /opt/yu-tong-runner/public/js
 sudo install -m 644 server.mjs /opt/yu-tong-runner/
+sudo install -m 644 server/score.mjs /opt/yu-tong-runner/server/
+sudo install -m 644 public/js/rules.js /opt/yu-tong-runner/public/js/
 sudo cp -R dist /opt/yu-tong-runner/
 sudo install -m 644 deploy/yu-tong-runner.service.example /etc/systemd/system/yu-tong-runner.service
 sudo systemctl daemon-reload
@@ -50,7 +52,7 @@ sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 
 以上指令會取代預設 Caddyfile。若主機已有其他網站，請將本站設定加入現有檔案。DNS 生效後，[Caddy 會自動申請及續期 HTTPS 憑證](https://caddyserver.com/docs/automatic-https)，並將 HTTP 轉向 HTTPS。簽發完成後，執行 `curl -fsS "https://$DOMAIN/rank"` 確認排行榜回傳 JSON。
 
-systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runner/yu-tong-runner.sqlite`。使用上述範本時，更新前先重新建置，再複製 `server.mjs` 和 `dist/`，最後執行 `sudo systemctl restart yu-tong-runner`。
+systemd 負責開機啟動和異常重啟，SQLite 存在 `/var/lib/yu-tong-runner/yu-tong-runner.sqlite`。使用上述範本時，更新前先重新建置，再複製 `server.mjs`、`server/score.mjs`、`public/js/rules.js` 和 `dist/`，最後執行 `sudo systemctl restart yu-tong-runner`。
 
 ### Lightsail 直接從 ~/run 執行
 
@@ -68,6 +70,7 @@ sudo systemctl restart yu-tong-runner
 
 - `POST /runs` 建立局號，將姓名與班級綁定本局及瀏覽器工作階段。未結算的局號有效 24 小時。
 - `POST /scores` 使用原工作階段送出局號和分數。同一局重送相同分數會收到原結果，改分則會收到 HTTP 409。
+- 首次結算時，伺服器用開局到收到請求的時間，考慮生命、受傷保護、FEVER、跑速、道具間距及連擊獎勵，估計可取得的最高分。過早結算或超過上限回傳 HTTP 422，不寫入成績。暫停及網路延遲也計入經過時間，這項檢查只能排除明顯不合理的成績，無法驗證逐次操作。
 - `GET /rank` 傳回前 10 名。同班同名只列個人最高分。姓名與班級由玩家自行填寫，分數由遊戲前端提供。
 - 每個工作階段每個曆分鐘可開局 8 次、結算 8 局。後端另對每個來源 IP 每分鐘最多接受 360 次開局與送分請求，超額時回傳 HTTP 429，並透過 `Retry-After` 告知等待秒數。
 - 預設依直接連線的 IP 計算。systemd 服務會設定 `TRUST_PROXY=1`，讓後端只接受來自 `127.0.0.1` 的代理所提供的 `X-Real-IP`。Caddy 會用連線來源 IP 覆寫此欄位。共用同一個對外 IP 的玩家仍會共用該 IP 的額度。
