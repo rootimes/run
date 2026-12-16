@@ -238,6 +238,68 @@ test("headphones use a two percent roll and are not granted automatically after 
   assert.ok(!game.objects.some(item => item.type === "headphones"));
 });
 
+test("black bubbles attack after 30 seconds and can be dodged throughout the speed curve", () => {
+  const { rules, newRun } = createSimulation();
+  for (const seconds of [30, 70]) {
+    for (const action of ["stand", "slide", "fever"]) {
+      const game = newRun();
+      game.elapsed = seconds - rules.fixedStep * 1.5;
+      game.combo = 4;
+      game.bonus = 100;
+      game.nextItem = game.nextBrick = Infinity;
+      const x = rules.playerX + rules.speedAt(seconds) * rules.pace * 0.8;
+      const bubble = { type: "black", x, y: rules.ground - 85, w: 22, h: 22 };
+      game.objects.push(bubble);
+      game.step(rules.fixedStep);
+      if (seconds === 30) assert.equal(bubble.flight, undefined);
+      game.step(rules.fixedStep);
+      assert.ok(bubble.flight);
+      const target = bubble.flight.targetY;
+      if (action === "slide") game.heldDown = true;
+      if (action === "fever") game.fever = rules.feverDuration;
+      for (let i = 0; i < 120; i++) game.step(rules.fixedStep);
+      assert.equal(bubble.flight.targetY, target);
+      assert.ok(game.itemX(bubble) + bubble.w < rules.playerX - 7);
+      assert.equal(Boolean(bubble.used), action !== "slide");
+      assert.equal(game.hp, rules.initialHp);
+      assert.equal(game.bonus, action === "stand" ? 50 : 100);
+      assert.equal(game.combo, action === "stand" ? 0 : 4);
+    }
+  }
+});
+
+test("black bubbles leave a clear path near a ground wall", () => {
+  const { rules, newRun } = createSimulation();
+  const game = newRun();
+  game.elapsed = 31;
+  const bubble = { type: "black", x: 270, y: 30, w: 22, h: 22 };
+  game.objects.push(bubble, { type: "brick", x: 300, y: 95, w: 24, h: 16 });
+  for (let i = 0; i < 50; i++) game.step(rules.fixedStep);
+  assert.equal(bubble.flight, undefined);
+});
+
+test("late-game black bubbles launch more often without shortening the dodge window", () => {
+  const { rules, newRun } = createSimulation();
+  for (const [level, cooldown] of [[0, 3.5], [1, 3.5], [2, 3.1], [3, 2.7], [4, 2.3], [30, 2.3]]) {
+    const game = newRun();
+    game.elapsed = 80;
+    game.level = level;
+    game.nextItem = game.nextBrick = game.nextVending = Infinity;
+    const lead = rules.maxSpeed * rules.pace * 0.8;
+    const bubble = { type: "black", x: rules.playerX + lead, y: 30, w: 22, h: 22 };
+    game.objects.push(bubble);
+    game.step(rules.fixedStep);
+    assert.ok(bubble.flight);
+    const first = game.elapsed;
+    while (game.elapsed < first + cooldown - 2 * rules.fixedStep) game.step(rules.fixedStep);
+    const next = { type: "black", x: game.distance + rules.playerX + lead, y: 30, w: 22, h: 22 };
+    game.objects.push(next);
+    for (let tick = 0; tick < 4 && !next.flight; tick++) game.step(rules.fixedStep);
+    assert.ok(next.flight);
+    assert.ok(Math.abs(game.elapsed - first - cooldown) <= rules.fixedStep + 1e-9);
+  }
+});
+
 test("a low-scoring first minute previews both wall types without raising the level", () => {
   const { rules, newRun } = createSimulation();
   const game = newRun();

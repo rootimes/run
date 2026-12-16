@@ -55,7 +55,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
       registered: false,
     };
 
-    const { spawn, itemX, itemY } = window.Runner.obstacles(game);
+    const { spawn, itemX, itemY, launchBlackBubble } = window.Runner.obstacles(game);
 
     function runSpeed(ahead = 0) {
       return speedAt(game.elapsed - game.lastWallHit + ahead);
@@ -212,6 +212,7 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
         if (game.jumpRemaining === 0) game.stride = 0;
       }
       spawn();
+      if (launchBlackBubble() && !game.fever) feedback("黑氣泡飛來了，快蹲下！");
       const feet = ground - game.lift;
       const head = feet - (crouching() ? slideHeight : 39);
       for (const item of game.objects) {
@@ -241,8 +242,9 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
         if (game.level === 1) tip = "升降牆可跳可蹲，抬高時能直接跑過";
         else if (game.level === 2) {
           game.nextChallenge = Math.min(game.nextChallenge, game.elapsed + 2);
-          tip = "小心連續高牆";
+          tip = "黑氣泡加快攻勢，小心連續高牆";
         } else if (game.level === 3) tip = "三連牆登場，抓準節奏連跳";
+        else if (game.level === 4) tip = "黑氣泡攻勢更密集";
         feedback(format(nextLevelScore) + " 分！" + tip);
       } else if (!game.movingWallDue && game.hp > 0) {
         // Preview each motion once without increasing the score-based difficulty.

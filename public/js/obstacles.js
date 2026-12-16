@@ -9,8 +9,10 @@ window.Runner.obstacles = function (game) {
   const movingWallGapSeconds = 1.15;
   const hangingHeight = 16;
   const hangingClearance = slideHeight + 6;
+  let nextFlight = 30;
 
   const range = (min, max) => min + Math.random() * (max - min);
+  const lateStage = () => Math.min(3, Math.max(0, game.level - 1));
 
   // Obstacle placement and pickup spacing
   function chooseItem() {
@@ -174,8 +176,41 @@ window.Runner.obstacles = function (game) {
     }
   }
 
+  function launchBlackBubble() {
+    if (game.elapsed < nextFlight) return false;
+    // The full pass fits in one second if the player slides at the warning.
+    const lead = game.runSpeed() * pace * 0.8;
+    const bubble = game.objects.find(item => {
+      const distance = item.x - game.distance - playerX;
+      return item.type === "black" && !item.flight && distance >= lead * 0.9 && distance <= lead;
+    });
+    if (!bubble) return false;
+    // Leave room to slide without forcing a jump at the same moment.
+    if (game.objects.some(wall => wall.type === "brick" && !wall.hanging &&
+      Math.abs(wall.x - bubble.x) < 95 + (wall.travel || 0))) return false;
+    const startY = itemY(bubble);
+    bubble.flight = {
+      start: game.distance,
+      length: bubble.x - game.distance - playerX - 20,
+      startY,
+      targetY: ground - slideHeight - 4 - bubble.h - Math.min(24, game.lift),
+    };
+    // Shorten the cooldown at 10k, 15k and 20k without reducing reaction time.
+    nextFlight = game.elapsed + 3.5 - 0.4 * lateStage();
+    return true;
+  }
+
+  function flightProgress(item) {
+    return Math.min(1, (game.distance - item.flight.start) / item.flight.length);
+  }
+
   function itemX(item) {
     const x = item.x - game.distance;
+    if (item.flight) {
+      // Accelerate into the original gap instead of overtaking the preceding obstacle.
+      const t = flightProgress(item);
+      return x + 100 * t * (1 - t);
+    }
     if (!item.travel) return x;
     // Narrow the swing near the runner to preserve landing space between walls.
     const approach = Math.max(0, Math.min(1, (x - playerX - 40) / 100));
@@ -184,6 +219,11 @@ window.Runner.obstacles = function (game) {
   }
 
   function itemY(item) {
+    if (item.flight) {
+      const t = flightProgress(item);
+      const { startY, targetY } = item.flight;
+      return startY + (targetY - startY) * t * t * (3 - 2 * t);
+    }
     if (item.liftRate) {
       if (item.passY !== undefined) return item.passY;
       // A 32–42 gap allows a slide at the bottom and a standing pass at the top.
@@ -201,5 +241,5 @@ window.Runner.obstacles = function (game) {
     return item.y;
   }
 
-  return { spawn, itemX, itemY };
+  return { spawn, itemX, itemY, launchBlackBubble };
 };

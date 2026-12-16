@@ -357,6 +357,21 @@ window.Runner.render = function ({ $, state, stage, canvas, reduceMotion, sprite
     for (const item of state.game.objects) {
       const x = state.game.itemX(item);
       const y = state.game.itemY(item);
+      if (item.flight && !reduceMotion) {
+        ctx.save();
+        ctx.strokeStyle = "#ed3755";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        const cx = x + item.w / 2;
+        const cy = y + item.h / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + 16, cy - 4);
+        ctx.lineTo(cx + 32, cy - 6);
+        ctx.moveTo(cx + 16, cy + 2);
+        ctx.lineTo(cx + 25, cy + 1);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (item.type === "brick") {
         const name = item.h < 23 ? "low" : item.h < 35 ? "medium" : "high";
         ctx.drawImage(sprites[name], x, y, item.w, item.h);
