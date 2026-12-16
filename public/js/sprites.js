@@ -60,7 +60,10 @@ window.Runner.sprites = function ($) {
     const tree = sprites.tree.getContext("2d");
     tree.clearRect(0, 60, 22, 31);
     tree.clearRect(22, 79, 17, 12);
-    document.querySelector(".crown").style.backgroundImage = "url(" + sprites.crown.toDataURL() + ")";
+    document.querySelector(".crown").style.setProperty("--crown", "url(" + sprites.crown.toDataURL() + ")");
+    // The same airborne pose as frame 6 on the track.
+    const runner = $("award-runner");
+    runner.getContext("2d").drawImage($("runner"), 887, 444, 443, 443, 0, 0, runner.width, runner.height);
     for (const icon of document.querySelectorAll("[data-icon]")) {
       const tile = sprites[icon.dataset.icon];
       icon.width = 120;

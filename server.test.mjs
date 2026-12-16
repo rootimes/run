@@ -229,6 +229,53 @@ test("the top ten notice requires a strict crossing and fires only once per run"
   assert.doesNotMatch(notice.textContent, /進入前 10 名/);
 });
 
+test("a ranked run gets one static award even beyond page one with reduced motion", async () => {
+  const { rank } = loadRunner(["rank"], { document: { querySelector: () => ({}) } });
+  const titles = [];
+  const medals = [];
+  const elements = {
+    "rank-rows": {
+      replaceChildren() { medals.length = 0; }, querySelector() {},
+      insertRow: () => ({
+        classList: { add(...names) { if (names.includes("medal")) medals.push(names.at(-1)); } },
+        insertCell: () => ({}),
+      }),
+    },
+    "award-title": { set textContent(value) { titles.push(value); } },
+  };
+  const $ = id => elements[id] ??= { addEventListener() {}, dataset: {} };
+  const ranks = Array.from({ length: 11 }, (_, i) => ({
+    id: String(i), name: "玩家" + i, room: "701", score: 100 - i,
+  }));
+  const game = { entry: ranks[10], score: () => game.entry.score };
+  const state = { mode: "result", game };
+  const { showRanks } = rank({
+    $, state, storage: { records: { ranks } }, format: String, reduceMotion: true,
+    show(mode) { state.mode = mode; }, setNote() {},
+  });
+
+  await showRanks();
+  assert.equal($("rank-award").hidden, false);
+  assert.equal($("award-place").textContent, "11");
+  assert.equal($("award-score").textContent, "90");
+  assert.deepEqual(medals, []);
+  await $("rank-prev").onclick();
+  assert.deepEqual(medals, ["place-1", "place-2", "place-3"]);
+  assert.equal($("rank-award").hidden, false);
+  await $("rank-next").onclick();
+  assert.equal(titles.length, 1);
+
+  state.mode = "result";
+  game.entry = { ...ranks[10], id: "lower", score: 80 };
+  await showRanks();
+  assert.equal($("rank-award").hidden, true);
+  state.mode = "menu";
+  game.entry = ranks[10];
+  await showRanks();
+  assert.equal($("rank-award").hidden, true);
+  assert.deepEqual(medals, ["place-1", "place-2", "place-3"]);
+});
+
 test("vending machines appear at regular distances and restore one heart up to the cap", () => {
   const { rules, newRun } = createSimulation();
   const interval = 15000;

@@ -110,6 +110,13 @@
               </div>
             </section>
             <section class="panel ranking" id="ranking" aria-labelledby="ranks-title" hidden>
+              <div id="rank-award" role="status" hidden>
+                <canvas id="award-runner" width="320" height="320" aria-hidden="true"></canvas>
+                <span class="award-cup" aria-hidden="true"></span>
+                <strong id="award-title"></strong>
+                <div class="award-rank">第 <b id="award-place"></b> 名</div>
+                <div class="award-points"><b id="award-score"></b> 分</div>
+              </div>
               <div class="rank-list">
                 <div class="ranking-head">
                   <h2 id="ranks-title"><span class="crown" aria-hidden="true"></span> <span id="ranks-label">排行榜</span></h2>
@@ -216,7 +223,7 @@
         </li>
         <li>
           <span><canvas data-icon="party"></canvas></span
-          ><strong>節慶活動</strong>登上排行榜時，彩炮為你慶祝。
+          ><strong>節慶活動</strong>本局上榜時，查看排行榜就能看到獎盃和慶祝彩炮。
         </li>
         <li>
           <span><canvas data-icon="uniform"></canvas></span

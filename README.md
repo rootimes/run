@@ -19,6 +19,7 @@
 - `public/js/simulation.js` 與 `obstacles.js` 負責每局物理、碰撞、道具、難度及計分。
 - `public/js/render.js` 和 `sprites.js` 負責畫布繪製與素材初始化。
 - `public/js/controls.js`、`audio.js`、`rank.js`、`storage.js` 分別管理操作、音訊、排行榜與本機紀錄。
+- `public/rank.css` 負責排行榜的版面、獎牌與上榜動畫。
 - `server.mjs` 負責 HTTP、SQLite 和限流，`server/score.mjs` 依伺服器記錄的遊玩時間驗證成績。
 
 瀏覽器透過 `window.Runner` 註冊各功能，讓直接開啟 HTML 和 Vite 建置共用同一份程式。新增模組時需在 `public/index.html` 的 `main.js` 前加入對應的 defer script。
@@ -80,11 +81,12 @@ sudo systemctl restart yu-tong-runner
 - `POST /scores` 使用原工作階段送出局號和分數。同一局重送相同分數會收到原結果，改分則會收到 HTTP 409。
 - 首次結算時，伺服器用開局到收到請求的時間，考慮生命、受傷保護、FEVER、跑速、道具間距及連擊獎勵，估計可取得的最高分。過早結算或超過上限回傳 HTTP 422，不寫入成績。暫停及網路延遲也計入經過時間，這項檢查只能排除明顯不合理的成績，無法驗證逐次操作。
 - `GET /rank` 傳回前 10 名。同班同名只列個人最高分。姓名與班級由玩家自行填寫，分數由遊戲前端提供。
+- 首頁排行榜以金、銀、銅牌標出前三名。結算後查看排行榜時，只有本局成績實際上榜才會顯示名次獎盃並施放彩炮。翻頁不會重播，開啟「減少動態效果」時保留靜態獎盃。
 - `GET /rank?page=2` 取得第 11 至 20 名。每頁 10 名，回傳目前頁碼、總頁數、起始偏移量及成績。使用 `GET /rank?entry=局號` 可直接查詢該筆最高分所在頁。
 - 每個工作階段每個曆分鐘可開局 8 次、結算 8 局。後端另對每個來源 IP 每分鐘最多接受 360 次開局與送分請求，超額時回傳 HTTP 429，並透過 `Retry-After` 告知等待秒數。
 - 預設依直接連線的 IP 計算。systemd 服務會設定 `TRUST_PROXY=1`，讓後端只接受來自 `127.0.0.1` 的代理所提供的 `X-Real-IP`。Caddy 會用連線來源 IP 覆寫此欄位。共用同一個對外 IP 的玩家仍會共用該 IP 的額度。
 
-執行 `npm test` 可檢查重送、限流與排行榜排序。
+執行 `npm test` 可檢查跳躍、障礙、音樂變速、名次提示、成績驗證與排行榜。
 
 ## 背景音樂
 

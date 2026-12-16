@@ -384,7 +384,7 @@ window.Runner.render = function ({ $, state, stage, canvas, reduceMotion, sprite
     drawRunner();
     drawCombo();
     for (const notice of state.game.notices) drawScoreNotice(notice);
-    for (const part of [...state.game.sparks, ...state.confetti]) {
+    for (const part of state.game.sparks) {
       ctx.fillStyle = part.color;
       ctx.fillRect(part.x, part.y, 3, 3);
     }

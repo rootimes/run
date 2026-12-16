@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 144">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#ff930f"/>
+      <stop offset=".19" stop-color="#ffda2a"/>
+      <stop offset=".34" stop-color="#fff9aa"/>
+      <stop offset=".55" stop-color="#ffdf32"/>
+      <stop offset=".84" stop-color="#ff9709"/>
+      <stop offset="1" stop-color="#ffe24b"/>
+    </linearGradient>
+    <path id="handles" d="M45 34H19Q16 70 62 74M115 34h26q3 36-43 40"/>
+    <path id="glint" d="M0-14Q2-2 10 0Q2 2 0 14Q-2 2-10 0Q-2-2 0-14"/>
+  </defs>
+  <g stroke="#162258" stroke-width="4" stroke-linejoin="round">
+    <g fill="none">
+      <use href="#handles" stroke-width="14"/>
+      <use href="#handles" stroke="#ffb415" stroke-width="7"/>
+      <use href="#handles" stroke="#fff38b" stroke-width="3" y="-2"/>
+    </g>
+    <path fill="url(#gold)" d="M71 77h18q-5 21 12 26v8H59v-8q17-5 12-26Z"/>
+    <path fill="url(#gold)" d="M38 22h84q-3 65-42 65T38 22Z"/>
+    <path fill="#ed6a00" stroke="none" d="M41 26h78l-1 9H42Zm13 42q26 25 52 0-26 33-52 0Z"/>
+    <path fill="url(#gold)" d="M37 15h86q7 0 7 7t-7 7H37q-7 0-7-7t7-7Z"/>
+    <path fill="none" d="M38 20h52M49 39q1 12 6 20" stroke="white" stroke-linecap="round"/>
+    <path fill="#ff3562" stroke="#ad3813" stroke-width="3" d="m80 35 6 12 13 2-9.5 9 2.5 13-12-6-12 6 2.5-13-9.5-9 13-2Z"/>
+    <path fill="#ff99aa" stroke="none" d="m80 39 5 10 10 1.5L80 55Z"/>
+    <path fill="#3357bc" d="M53 108h54l5 17H48Z"/>
+    <rect x="42" y="123" width="76" height="11" rx="4" fill="#25377b"/>
+    <rect x="62" y="112" width="36" height="12" rx="2" fill="url(#gold)" stroke-width="2.5"/>
+  </g>
+  <g fill="white">
+    <use href="#glint" x="39" y="19"/>
+    <use href="#glint" x="128" y="76"/>
+    <use href="#glint" transform="translate(34 103) scale(.7)"/>
+  </g>
+  <g fill="#ffed48">
+    <use href="#glint" transform="translate(140 12) scale(.7)"/>
+    <use href="#glint" x="17" y="87"/>
+    <use href="#glint" transform="translate(142 111) scale(.8)"/>
+  </g>
+</svg>

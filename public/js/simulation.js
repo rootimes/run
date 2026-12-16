@@ -265,5 +265,5 @@ window.Runner.simulation = function ({ feedback, reduceMotion, format, setHint }
     return Object.assign(game, { step, score, runSpeed, crouching, itemX, itemY });
   }
 
-  return { newRun, moveParticles };
+  return { newRun };
 };

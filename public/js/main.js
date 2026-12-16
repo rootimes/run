@@ -17,10 +17,10 @@
   const { fixedStep, initialHp } = Runner.rules;
   const storage = Runner.storage();
   const { records, persist, topScores } = storage;
-  const { newRun, moveParticles } = Runner.simulation({
+  const { newRun } = Runner.simulation({
     feedback, reduceMotion, format, setHint: text => { $("feedback").textContent = text; },
   });
-  const state = { mode: "menu", returnFromRanks: "menu", game: newRun(), confetti: [] };
+  const state = { mode: "menu", returnFromRanks: "menu", game: newRun() };
   const { syncMusic, playCombo, updateMusicTempo } = Runner.audio({ $, state, storage });
   const { art, sprites, prepareArt } = Runner.sprites($);
   const { render, updateColor } = Runner.render({ $, state, stage, canvas, reduceMotion, sprites });
@@ -53,7 +53,7 @@
     const fromCover = next === "ranking" && state.returnFromRanks === "menu";
     document.body.dataset.mode = fromCover ? "menu" : next;
     document.body.classList.toggle("cover-ranking", fromCover);
-    if (next === "menu" || (next === "ranking" && state.returnFromRanks === "menu")) {
+    if (next === "menu" || next === "ranking") {
       stage.style.filter = "none";
     } else {
       updateColor();
@@ -132,7 +132,6 @@
     state.game = newRun();
     state.game.runId = id;
     state.game.updateOvertakes = trackOvertakes(opponents);
-    state.confetti = [];
     updateHud();
     feedback("所有牆都能跳過，懸空牆也能蹲著過");
     show("running");
@@ -197,7 +196,6 @@
       updateHud();
     } else {
       accumulator = 0;
-      state.confetti = moveParticles(state.confetti, dt);
     }
     render();
     requestAnimationFrame(frame);

@@ -2,9 +2,6 @@
 
 window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format, reduceMotion, show, pauseRun, newRun, updateHud }) {
   const { records } = storage;
-  const { width } = window.Runner.rules;
-
-  const range = (min, max) => min + Math.random() * (max - min);
 
   async function rankRequest(path, body) {
     const response = await fetch(path, {
@@ -84,6 +81,64 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   const pager = $("rank-pages");
   const prev = $("rank-prev");
   const next = $("rank-next");
+  const award = $("rank-award");
+
+  // Draw over the dimmer in stage coordinates, including on rotated phones.
+  function launchConfetti() {
+    const canvas = document.createElement("canvas");
+    canvas.className = "rank-confetti";
+    canvas.setAttribute("aria-hidden", "true");
+    $("overlay").append(canvas);
+    const width = canvas.width = canvas.clientWidth;
+    const height = canvas.height = canvas.clientHeight;
+    const ctx = canvas.getContext("2d");
+    const colors = ["#ff487e", "#ffd326", "#5bffff", "#fff", "#ac83ff", "#8bff91"];
+    const range = (min, max) => min + Math.random() * (max - min);
+    const pieces = Array.from({ length: 112 }, (_, i) => ({
+      side: i % 2 ? 1 : -1,
+      delay: (i < 72 ? 0 : 0.45) + range(0, 0.12),
+      speed: range(0.09, 0.48),
+      lift: range(1.7, 2.36),
+      spin: range(5, 13),
+      size: range(6, 13),
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    const start = performance.now();
+    function draw(now) {
+      const age = (now - start) / 1000;
+      if (state.mode !== "ranking" || award.hidden || age > 2.6) {
+        canvas.remove();
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      for (const part of pieces) {
+        const t = age - part.delay;
+        if (t < 0) continue;
+        const angle = t * part.spin;
+        const x = part.side * (width * (part.speed * t - 0.48) + 9 * Math.sin(angle));
+        const y = height * (0.9 - part.lift * t + 1.3 * t * t);
+        if (y > height + 12) continue;
+        ctx.save();
+        ctx.translate(width / 2 + x, y);
+        ctx.rotate(angle * part.side);
+        ctx.scale(part.size, part.size * Math.cos(angle * 1.4));
+        ctx.fillStyle = part.color;
+        ctx.fillRect(-0.5, -0.25, 1, 0.5);
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function celebrate(place, score) {
+    $("award-title").textContent = place === 1 ? "勇奪冠軍！" : place <= 3 ? "榮登前三！" :
+      place <= 10 ? "挺進前十！" : "恭喜上榜！";
+    $("award-place").textContent = format(place);
+    $("award-score").textContent = format(score);
+    award.hidden = false;
+    if (!reduceMotion) launchConfetti();
+  }
 
   function readPage(page, entry) {
     if (sharedRank) {
@@ -101,6 +156,7 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
   function showRanks(entry = state.mode === "result" ? state.game.entry : null) {
     if (state.mode === "running") pauseRun();
     state.returnFromRanks = state.mode;
+    award.hidden = true;
     $("rank-retry").hidden = state.mode !== "result";
     show("ranking");
     $("rank-rows").replaceChildren();
@@ -142,6 +198,7 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
     ranks.forEach((rank, index) => {
       const row = rows.insertRow();
       const position = offset + index + 1;
+      if (position <= 3) row.classList.add("medal", "place-" + position);
       if (rank.id === entry?.id) row.classList.add("new-entry");
       for (const value of [position, rank.name, rank.room || "—", rank.score]) {
         row.insertCell().textContent = typeof value === "number" ? format(value) : value;
@@ -158,6 +215,7 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
     // A submitted run only wins a place if it is this player's best entry.
     const index = ranks.findIndex(rank => rank.id === entry?.id);
     const place = index < 0 ? 0 : offset + index + 1;
+    if (!requested && place) celebrate(place, ranks[index].score);
     const list = document.querySelector(".ranking-scroll");
     list.scrollTop = 0;
     const selected = rows.querySelector(".new-entry");
@@ -174,20 +232,9 @@ window.Runner.rank = function ({ $, state, storage, sharedRank, setNote, format,
           " 分" +
           (place ? "，排行榜第 " + place + " 名！" : "！");
     $("share-ranks").dataset.message = "《進擊！葉雨彤 2 號》" + result + "一起來挑戰校園跑酷吧！";
-    if (place && !reduceMotion) {
-      state.confetti = Array.from({ length: 70 }, (_, i) => ({
-        x: i % 2 ? 12 : width - 12,
-        y: range(65, 122),
-        vx: range(35, 128) * (i % 2 ? 1 : -1),
-        vy: range(-115, -40),
-        life: range(0.65, 1.55),
-        color: ["#ff3e79", "#ffd12d", "#38aeff", "#9659ff"][i % 4],
-      }));
-    }
   }
 
   function closeRanks() {
-    state.confetti = [];
     if (state.returnFromRanks === "result" && state.game.registered && !state.game.submitFailed && !state.game.submission) {
       state.game = newRun();
       updateHud();

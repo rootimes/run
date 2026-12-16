@@ -244,23 +244,9 @@ button:focus-visible {
 }
 .crown {
   display: inline-block;
-  width: 0.8em;
-  height: 0.65em;
-  background: var(--ink);
-  clip-path: polygon(
-    0 20%,
-    20% 20%,
-    20% 45%,
-    40% 45%,
-    40% 0,
-    60% 0,
-    60% 45%,
-    80% 45%,
-    80% 20%,
-    100% 20%,
-    100% 100%,
-    0 100%
-  );
+  width: 1.25em;
+  height: 0.88em;
+  background: var(--crown) center / contain no-repeat;
 }
 .ranking-scroll {
   flex: 0 1 auto;
@@ -301,9 +287,6 @@ td:last-child {
 td.empty {
   text-align: left;
   font: inherit;
-}
-tr.new-entry {
-  background: #ffed9d;
 }
 .masthead,
 .tools,
@@ -580,14 +563,6 @@ thead {
     max-height: 85dvh;
   }
 }
-.crown {
-  background-color: transparent;
-  background-size: contain;
-  background-repeat: no-repeat;
-  clip-path: none;
-  width: 1.25em;
-  height: 0.88em;
-}
 @media (orientation: landscape) and (max-height: 560px) {
   .overlay {
     padding: 4px;
@@ -730,7 +705,9 @@ body[data-mode="menu"] {
 }
 [data-mode="menu"] .tools .trophy {
   display: block;
-  background: linear-gradient(#fff388, #ffb400);
+  width: 1.6em;
+  height: auto;
+  clip-path: none;
 }
 [data-mode="menu"] #show-ranks:hover {
   background: #164e96;
@@ -935,9 +912,6 @@ body:not([data-mode="menu"]) {
   box-shadow: 4px 4px #123371;
 }
 
-tr.new-entry {
-  background: #ffed9d;
-}
 /* A single landscape stage, with both control rows inside the playable area. */
 body:not([data-mode="menu"]) {
   grid-template-columns: 100%;
