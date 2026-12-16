@@ -200,7 +200,7 @@
   show("menu", false);
   async function initializeGameArt() {
     const start = $("start");
-    const images = [$("cover-image"), art, $("runner"), $("rush"), $("slide")];
+    const images = [$("cover-image"), art, $("runner"), $("rush"), $("slide"), $("uniform")];
     let ready = 0;
     try {
       await Promise.all(images.map(async image => {

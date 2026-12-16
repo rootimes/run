@@ -46,7 +46,8 @@ test("the shared game revalidates HTML and serves hashed Vite assets", async t =
   assert.match(html, /rel="icon"[^>]+href="\/assets\/favicon-[\w-]+\.svg"/);
   const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), m => m[1]);
   assert.doesNotMatch(html, /\.png"|art\.js"/);
-  assert.equal(urls.filter(url => url.endsWith(".webp")).length, 5);
+  assert.equal(urls.filter(url => url.endsWith(".webp")).length, 6);
+  assert.ok(urls.some(url => /^\/assets\/uniform-[\w-]+\.webp$/.test(url)));
   for (const ext of ["js", "css", "mp3", "wav"]) {
     assert.ok(urls.some(url => url.endsWith("." + ext)), ext);
   }

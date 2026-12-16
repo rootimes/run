@@ -7,7 +7,6 @@ window.Runner.sprites = function ($) {
     white: [339, 151, 70, 61],
     black: [864, 99, 71, 62],
     headphones: [752, 164, 61, 46],
-    uniform: [891, 226, 71, 55],
     vending: [1106, 207, 87, 139],
     party: [666, 788, 70, 46],
     low: [385, 308, 81, 37],
@@ -17,9 +16,9 @@ window.Runner.sprites = function ($) {
     tree: [48, 205, 106, 91],
     crown: [1432, 528, 61, 41],
   };
-  const sprites = {};
+  const sprites = { uniform: $("uniform") };
 
-  // Clear only light pixels connected to the perimeter, keeping the white uniform and face.
+  // Only clear light pixels connected to the perimeter of each tile.
   function cutout([left, top, w, h], threshold) {
     const tile = document.createElement("canvas");
     tile.width = w;
@@ -115,11 +114,6 @@ window.Runner.sprites = function ($) {
       [190, 0x45c5fb],
       [238, 0xff86af],
       [255, 0xffe9f3],
-    ]);
-    tint(sprites.uniform, [
-      [80, 0x172253],
-      [180, 0x2d99ec],
-      [255, 0xf4faff],
     ]);
     tint(sprites.headphones, [
       [85, 0x23183f],
